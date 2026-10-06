@@ -79,7 +79,7 @@ namespace ClassLibrary1.Pieces.Behavior
                 Point[] ps = [.. Tile.GetLinePoints(from.Location, to.Location)];
 
                 bool stop = false;
-                for (int a = 0; a < ps.Length; a++)
+                for (int a = 1; a < ps.Length; a++)
                 {
                     Point point = ps[a];
                     Tile tile = from.Map.GetTile(point);
@@ -91,8 +91,22 @@ namespace ClassLibrary1.Pieces.Behavior
                         break;
                     }
                     double Height(int b, int c) => ps[b..c].Max(p => (double?)Tile.Height(to.Map.GetTile(p))) ?? 0;
+
+                    //if we scouted a blocking plateau
+                    if (!CanMoveTo(to))
+                    {
+                        to = Enumerable.Range(a, ps.Length - a).Concat(Enumerable.Range(0, a).Reverse())
+                            .Select(b => ps[b]).Select(from.Map.GetTile)
+                            .Where(t => t != null && t.Piece == null && CanMoveTo(t)).FirstOrDefault(from);
+                        //pay the enemy for any "free" scouting 
+                        double extra = from.MoveDistTo(point) - from.MoveDistTo(to);
+                        if (extra > 0)
+                            Piece.Game.Enemy.AddResources(extra * Piece.Game.Consts.EnergyPerMove);
+                        break;
+                    }
                 }
-                if (!Move(to))
+
+                if (from != to && !Move(to))
                     throw new Exception();
                 return true;
             }

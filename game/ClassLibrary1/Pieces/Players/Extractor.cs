@@ -199,7 +199,7 @@ namespace ClassLibrary1.Pieces.Players
             };
             public void Init(Game game)
             {
-                UpgradeBuildingCost(game, 1);
+                //UpgradeBuildingCost(game, 1);
                 UpgradeBuildingDefense(game, 1);
                 UpgradeExtractorValue(game, 1);
                 this.valueMult = 1;
@@ -207,16 +207,12 @@ namespace ClassLibrary1.Pieces.Players
             }
             public void Upgrade(Game game, Research.Type type, double researchMult)
             {
-                if (type == Research.Type.BuildingCost)
-                    UpgradeBuildingCost(game, researchMult);
-                else if (type == Research.Type.BuildingDefense)
+                //else if (type == Research.Type.BuildingCost)
+                //      UpgradeBuildingCost(game, researchMult);
+                if (type == Research.Type.BuildingDefense)
                     UpgradeBuildingDefense(game, researchMult);
                 else if (type == Research.Type.ExtractorValue)
                     UpgradeExtractorValue(game, researchMult);
-            }
-            private void UpgradeBuildingCost(Game game, double researchMult)
-            {
-                this.costMult = game.ResearchUpgValues.Calc(UpgType.ExtractorCost, researchMult);
             }
             private void UpgradeBuildingDefense(Game game, double researchMult)
             {
@@ -227,6 +223,8 @@ namespace ClassLibrary1.Pieces.Players
             {
                 this.valueMult = game.ResearchUpgValues.Calc(UpgType.ExtractorValue, researchMult);
                 this.sustainMult = game.ResearchUpgValues.Calc(UpgType.ExtractorSustain, researchMult);
+
+                this.costMult = game.ResearchUpgValues.Calc(UpgType.ExtractorCost, researchMult);
             }
         }
     }

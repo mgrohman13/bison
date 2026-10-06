@@ -708,17 +708,17 @@ namespace ClassLibrary1
             double mass = 1;
             if (killable.Piece is PlayerPiece playerPiece)
             {
-                Consts consts = killable.Piece.Game.Consts;
                 double e, r;
                 e = r = 0;
                 playerPiece.GenerateResources(ref e, ref mass, ref r);
                 if (killable.Piece is Core && state == AIState.Rush)
                 {
                     const double div = 3;
-                    e += consts.CoreEnergy / div;
-                    mass += consts.CoreMass / div;
-                    r += consts.CoreResearch / div;
+                    e += Consts.CoreEnergy / div;
+                    mass += Consts.CoreMass / div;
+                    r += Consts.CoreResearch / div;
                 }
+                Consts consts = killable.Piece.Game.Consts;
                 mass += e / consts.EnergyMassRatio + r * consts.MassPerResearchConversion;
             }
             double massDiv = state switch

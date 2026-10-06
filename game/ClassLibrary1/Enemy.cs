@@ -5,6 +5,7 @@ using ClassLibrary1.Pieces.Enemies;
 using ClassLibrary1.Pieces.Players;
 using ClassLibrary1.Pieces.Terrain;
 using MattUtil;
+using Microsoft.VisualBasic;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -30,7 +31,7 @@ namespace ClassLibrary1
 
         public IEnumerable<Tuple<Tile, Tile>> LastAttacks => PiecesOfType<EnemyPiece>().SelectMany(a => a.LastAttacks);
         public IEnumerable<Tuple<Tile, Tile>> LastMoves => PiecesOfType<EnemyPiece>().Where(a => a.LastMove != null).Select(a => Tuple.Create(a.Tile, a.LastMove));
-
+       
         internal Enemy(Game game)
             : base(game, Game.Rand.Round(game.Consts.EnemyStartEnergy), 0)
         {
@@ -75,7 +76,6 @@ namespace ClassLibrary1
             Debug.WriteLine($"Turn {Game.Turn}, Energy: {_energy}, Spawns: {spawns} ({(float)avg})");
             for (int a = 0; a < spawns && NextAlien.EnergyEquivalent(Game.Consts) + 13 < this.Energy; a++)
                 SpawnAlien();
-
 
             _research.EndTurn(Math.Pow(difficulty, Game.Consts.DifficultyResearchPow));
 

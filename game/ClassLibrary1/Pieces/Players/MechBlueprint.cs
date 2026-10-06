@@ -212,6 +212,8 @@ namespace ClassLibrary1.Pieces.Players
             if (research.GetType() == Type.MechUpgrades)
                 ints[""] = 0;
             MechBlueprint upgrade = Game.Rand.SelectValue(ints) as MechBlueprint;
+            if (!research.HasType(Type.MechUpgrades))
+                upgrade = null;
 
             MechBlueprint newBlueprint = GenBlueprint(game, upgrade, research, game.GetPieceNum(typeof(MechBlueprint)), researchLevel, false);
             blueprints.Add(newBlueprint);
@@ -592,6 +594,7 @@ namespace ClassLibrary1.Pieces.Players
                         }
                         break;
                     case Type.CombineMechs:
+                    case Type.MechUpgrades:
                         times += Game.Rand.Next(6);
                         break;
                     default:
@@ -648,7 +651,7 @@ namespace ClassLibrary1.Pieces.Players
                         genAtt = genAtt.Where(IsUpg);
                     return Game.Rand.Bool() ? Game.Rand.SelectValue(genAtt) : genAtt.First();
                 }
-                bool CheckNumAtts() => Game.Rand.DoubleHalf(numAttacks) <= Game.Rand.DoubleHalf(trgAtts);
+                bool CheckNumAtts() => Game.Rand.RangeInt(1, numAttacks) <= Game.Rand.Range(1, trgAtts);
             }
             static bool CheckTypeRange(IAttacker.Values attack, IAttacker.Values newAttacker) =>
                 attack.Type != newAttacker.Type && (attack.Range > Attack.MELEE_RANGE) != (newAttacker.Range > Attack.MELEE_RANGE);
@@ -699,7 +702,7 @@ namespace ClassLibrary1.Pieces.Players
                 Type.MechShields => b => b.Killable.Where(k => k.Type == DefenseType.Shield).Sum(k => (double?)Consts.StatValue(k.Defense)),
                 Type.MechMove => b => Consts.StatValue(consts.MoveValue(b.Movable)),
                 Type.MechVision => b => Consts.StatValue(b.Vision),
-                _ => throw new Exception(),
+                _ => b => b == blueprint ? 13 : 0,
             };
             double offset = Game.Rand.NextDouble();
             double GetValue(MechBlueprint b) => Consts.StatValueInverse(GetRaw(b) ?? 0) + offset;

@@ -44,7 +44,7 @@ namespace ClassLibrary1.Pieces.Terrain
                 value = 1;
 
             sustainMult *= Math.Pow(baseValue / value, consts.ResourceSustainValuePow);
-            double sustain = Game.Rand.GaussianOE(sustainMult, consts.ResourceDev, consts.ResourceOE, .05);
+            double sustain = Game.Rand.GaussianOE(sustainMult, 2 * consts.ResourceDev, consts.ResourceOE, .05);
             if (Game.Rand.Bool(.91 * sustain / (sustain + 1)))
             {
                 double mult = Game.Rand.Next(sustain > 1 ? 2 : 3) == 0 ? 10 : 20;

@@ -123,7 +123,7 @@ namespace ClassLibrary1.Pieces.Terrain
             RaiseCollectEvent(tile, $"Research Level: {researchLevel}"); //
             return blueprint.EnergyEquivalent(Game.Consts) + researchCost;
         }
-        private double ConvertResearch() => Game.Consts.MassPerResearchConversion * Game.Consts.EnergyMassRatio / 1.5;
+        private double ConvertResearch() => Game.Consts.EnergyPerResearchConversion / 1.5;
 
         public override string ToString() => _value.HasValue ? $"Resources ~ {_value.Value * 2 / (1.0 + Game.Consts.EnergyMassRatio):0}" : "Unknown Object";
 

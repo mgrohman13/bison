@@ -206,36 +206,51 @@ namespace WinFormsApp1
             SaveGame();
         }
 
-        public static void Hold() => data.Sleep.Remove(Toggle(data.Moved));
+        public static void Hold()
+        {
+            Toggle(data.Moved, data.Sleep);
+        }
         public static void Sleep()
         {
-            PlayerPiece piece = Toggle(data.Sleep);
-            data.Moved.Remove(piece);
-            if (MoveLeft(piece))
+            PlayerPiece piece = Form.MapMain.SelTile?.Piece as PlayerPiece;
+            bool check = MoveLeft(piece);
+            Toggle(data.Sleep, data.Moved);
+            if (check && MoveLeft(piece))
+            {
                 data.Moved.Add(piece);
+                data.Sleep.Remove(piece);
+                RefreshSelected();
+            }
         }
         public static void Wake(IBehavior behavior)
         {
             if (behavior?.Piece is PlayerPiece playerPiece)
             {
-                data.Sleep.Remove(playerPiece);
                 data.Moved.Remove(playerPiece);
+                data.Sleep.Remove(playerPiece);
             }
         }
-        private static PlayerPiece Toggle(HashSet<PlayerPiece> set)
+        private static void Toggle(HashSet<PlayerPiece> set, HashSet<PlayerPiece> other)
         {
-            PlayerPiece playerPiece = Form.MapMain.SelTile?.Piece as PlayerPiece;
-            if (playerPiece != null)
-                if (set.Remove(playerPiece))
+            if (Form.MapMain.SelTile?.Piece is PlayerPiece playerPiece)
+            {
+                bool check = MoveLeft(playerPiece);
+                if (other.Remove(playerPiece))
                 {
-                    RefreshSelected();
+                    set.Remove(playerPiece);
                 }
-                else
+                else if (!set.Remove(playerPiece))
                 {
                     set.Add(playerPiece);
                     Next(true);
                 }
-            return playerPiece;
+                if (check == MoveLeft(playerPiece))
+                    if (check)
+                        data.Moved.Add(playerPiece);
+                    else
+                        data.Moved.Remove(playerPiece);
+                RefreshSelected();
+            }
         }
         public static void Next(bool dir)
         {
@@ -247,8 +262,9 @@ namespace WinFormsApp1
 
             var ordered = tiles.Distinct().OrderByDescending(t => t.GetDistance(Game.Player.Core.Tile));
 
-            void f1() => ordered = ordered.ThenBy(t => t.X * ((order & 1) == 0 ? 1 : -1));
-            void f2() => ordered = ordered.ThenBy(t => t.Y * ((order & 2) == 0 ? 1 : -1));
+            Point core = Game.Player.Core.Tile.Location;
+            void f1() => ordered = ordered.ThenBy(t => t.X - core.X * ((order & 1) == 0 ? 1 : -1));
+            void f2() => ordered = ordered.ThenBy(t => t.Y - core.Y * ((order & 2) == 0 ? 1 : -1));
             if ((order & 4) == 0)
             {
                 f1();
@@ -379,8 +395,8 @@ namespace WinFormsApp1
                         }
                         if (!move && piece.HasBehavior(out IBuilder.IBuildTurret turretB))
                         {
-                            bool has = Turret.GetBlueprints(Game).Any(bp => Game.Player.Has(bp.Energy, bp.Mass));
-                            move |= has && GetNotify(turretB);
+                            move |= Turret.GetBlueprints(Game).Any(bp => Game.Player.Has(bp.Energy, bp.Mass) && (GetNotify(bp)
+                                || (piece is Turret t && t.CanUpgrade(Game))));
                         }
                         if (!move && piece.HasBehavior(out IBuilder.IBuildGenerator generatorB))
                         {
@@ -406,7 +422,7 @@ namespace WinFormsApp1
                         if (!move)
                         {
                             foundationPiece.ReplaceTurret(false, laser, out int e, out int m, out replaceable);
-                            move |= replaceable && Game.Player.Has(e, m) && GetNotify(foundationPiece.GetBehavior<IBuilder.IBuildTurret>(), true);
+                            move |= replaceable && Game.Player.Has(e, m) && GetNotify(foundationPiece.GetBehavior<IBuilder.IBuildTurret>(), true, laser);
                         }
                     if (!move)
                     {
@@ -591,15 +607,23 @@ namespace WinFormsApp1
                 data.NotifyOff.Add(blueprint);
         }
 
-        public static bool GetNotify(IBuilder builder, bool replace = false)
+        public static bool GetNotify(IBuilder builder, bool replace = false, bool laser = false)
         {
-            var n = replace ? data.NotfiyReplace : data.Notfiy;
-            return n.GetValueOrDefault(builder.GetType().Name, !replace || builder is not IBuilder.IBuildOutpost);
+            bool defaultValue = !replace || builder is not IBuilder.IBuildOutpost;
+            return data.Notify.GetValueOrDefault(GetKey(builder, replace, laser), defaultValue);
         }
-        public static void SetNotify(IBuilder builder, bool value, bool replace = false)
+        public static void SetNotify(IBuilder builder, bool value, params bool[] flags)
         {
-            var n = replace ? data.NotfiyReplace : data.Notfiy;
-            n[builder.GetType().Name] = value;
+            data.Notify[GetKey(builder, flags)] = value;
+        }
+        private static string GetKey(IBuilder builder, params bool[] flags)
+        {
+            string key = builder.GetType().Name;
+            if (builder is IBuilder.IBuildTurret && builder.Piece is Turret turret)
+                key += $" ^ Turret ^ {turret.Version.Version}.{turret.Version.Laser}";
+            if (flags.Length > 0)
+                key += $" ^ {string.Join(" ^ ", flags)}";
+            return key;
         }
 
         [Serializable]
@@ -608,8 +632,8 @@ namespace WinFormsApp1
         {
             public readonly HashSet<PlayerPiece> Moved = [], Sleep = [];
 
-            public Dictionary<string, bool> Notfiy = [];
-            public Dictionary<string, bool> NotfiyReplace = [];
+            public Dictionary<string, bool> Notify = [];
+            //TODO: string 
             public readonly HashSet<IBlueprint> NotifyOff = [];
 
             public bool AlertResearch = false;

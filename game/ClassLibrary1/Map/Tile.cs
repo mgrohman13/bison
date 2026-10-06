@@ -134,11 +134,12 @@ namespace ClassLibrary1.Map
             public double MoveDistTo(Tile other) => MoveDistTo(other, true);
             //performance optimization for comparisons - MoveDistTo is O(n)
             public bool MoveDistTo(Tile other, double curMove) => GetDistance(other) <= curMove && MoveDistTo(other, true) <= curMove;
-            internal double MoveDistTo(Tile other, bool visibleOnly = false)
+            internal double MoveDistTo(Tile other, bool visibleOnly = false) => MoveDistTo(other.Location, visibleOnly);
+            internal double MoveDistTo(Point other, bool visibleOnly = false)
             {
                 double dist = GetDistance(other);
                 double from = Height();
-                double height = GetLinePoints(this.Location, other.Location).Max(p => Height(other.Map.GetTile(p, visibleOnly)));
+                double height = GetLinePoints(this.Location, other).Max(p => Height(Map.GetTile(p, visibleOnly)));
                 if (height > from)
                     dist += height - from;
                 return dist;

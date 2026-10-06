@@ -100,7 +100,7 @@ namespace ClassLibrary1.Pieces.Players
             Game game = testNew.Map.Game;
             double Sum(Func<Generator, double> GetGenValue) => game.Player.PiecesOfType<Generator>().Sum(GetGenValue);
             energy = GetGenValue(testNew) + Sum(g => g.GetGenValue(testNew)) - Sum(g => g.GetGenValue());
-            pct = energy / GetValues(game).EnergyInc;
+            pct = energy / (GetValues(game).EnergyInc + game.Consts.GeneratorConstValue);
         }
 
         private double HitsMult() =>
@@ -139,24 +139,18 @@ namespace ClassLibrary1.Pieces.Players
             };
             public void Init(Game game)
             {
-                UpgradeBuildingCost(game, 1);
+                //UpgradeBuildingCost(game, 1);
                 UpgradeBuildingDefense(game, 1);
                 UpgradeAmbientGenerator(game, 1);
             }
             public void Upgrade(Game game, Research.Type type, double researchMult)
             {
-                if (type == Research.Type.BuildingCost)
-                    UpgradeBuildingCost(game, researchMult);
-                else if (type == Research.Type.BuildingDefense)
+                //else if (type == Research.Type.BuildingCost)
+                //      UpgradeBuildingCost(game, researchMult);
+                if (type == Research.Type.BuildingDefense)
                     UpgradeBuildingDefense(game, researchMult);
                 else if (type == Research.Type.AmbientGenerator)
                     UpgradeAmbientGenerator(game, researchMult);
-            }
-            private void UpgradeBuildingCost(Game game, double researchMult)
-            {
-                double costMult = game.ResearchUpgValues.Calc(UpgType.TurretCost, researchMult);
-                this.energy = Game.Rand.Round(game.Consts.GeneratorEnergyCost * costMult);
-                this.mass = Game.Rand.Round(game.Consts.GeneratorMassCost * costMult);
             }
             private void UpgradeBuildingDefense(Game game, double researchMult)
             {
@@ -165,6 +159,10 @@ namespace ClassLibrary1.Pieces.Players
             private void UpgradeAmbientGenerator(Game game, double researchMult)
             {
                 this.inc = game.ResearchUpgValues.Calc(UpgType.AmbientGenerator, researchMult);
+
+                double costMult = game.ResearchUpgValues.Calc(UpgType.AmbientGeneratorCost, researchMult);
+                this.energy = Game.Rand.Round(game.Consts.GeneratorEnergyCost * costMult);
+                this.mass = Game.Rand.Round(game.Consts.GeneratorMassCost * costMult);
             }
         }
     }

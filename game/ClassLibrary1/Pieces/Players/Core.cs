@@ -94,8 +94,8 @@ namespace ClassLibrary1.Pieces.Players
             double mult = _income;
             double lowMult = Math.Sqrt(mult), highMult = mult * mult;
             energyInc += Game.Consts.CoreEnergyLow * lowMult + Game.Consts.CoreEnergyMid * mult + Game.Consts.CoreEnergyHigh * highMult;
-            massInc += Game.Consts.CoreMass * highMult;
-            researchInc += Game.Consts.CoreResearch * lowMult;
+            massInc += Consts.CoreMass * highMult;
+            researchInc += Consts.CoreResearch * lowMult;
         }
         internal override void EndTurn(ref double energyUpk, ref double massUpk)
         {

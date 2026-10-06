@@ -55,13 +55,13 @@ namespace WinFormsApp1
                     if (buildExtractor != null)
                         return true;
                 }
-                else if (piece is Outpost)
-                {
-                    if (buildFactory != null)
-                        return true;
-                    if (buildTurret != null)
-                        return true;
-                }
+                //else if (piece is Outpost)
+                //{
+                //    if (buildFactory != null)
+                //        return true;
+                //    if (buildTurret != null)
+                //        return true;
+                //}
                 else if (piece is Foundation)
                 {
                     if (buildOutpost != null)
@@ -102,13 +102,15 @@ namespace WinFormsApp1
 
             if (rows.All(r => r.Blueprint == null))
             {
-                dataGridView1.Columns["Upgraded"].Visible = false;
+                if (rows.All(r => r.Turret == null))
+                {
+                    dataGridView1.Columns["Research"].Visible = false;
+                    dataGridView1.Columns["Vision"].Visible = false;
+                    dataGridView1.Columns["Attack"].Visible = false;
+                    dataGridView1.Columns["Defense"].Visible = false;
+                }
                 dataGridView1.Columns["Blueprint"].Visible = false;
-                dataGridView1.Columns["Research"].Visible = false;
-                dataGridView1.Columns["Vision"].Visible = false;
                 dataGridView1.Columns["Movement"].Visible = false;
-                dataGridView1.Columns["Attack"].Visible = false;
-                dataGridView1.Columns["Defense"].Visible = false;
             }
 
             ShowDialog();
@@ -131,13 +133,13 @@ namespace WinFormsApp1
             if (buildConstructor != null && selected.Piece == null)
             {
                 Constructor.Cost(Program.Game, out int energy, out int mass);
-                BuildRow row = new(buildConstructor, "Constructor", energy, mass, Constructor.Resilience);
+                BuildRow row = new(buildConstructor, selected, "Constructor", energy, mass, Constructor.Resilience);
                 rows.Add(row);
             }
             if (buildDrone != null && selected.Piece == null)
             {
                 Drone.Cost(Program.Game, out int energy, out int mass);
-                BuildRow row = new(buildDrone, "Drone", energy, mass, Drone.Resilience);
+                BuildRow row = new(buildDrone, selected, "Drone", energy, mass, Drone.Resilience);
                 rows.Add(row);
             }
             if (buildMech != null && selected.Piece == null)
@@ -147,34 +149,34 @@ namespace WinFormsApp1
             if (buildExtractor != null && selected.Piece is Resource resource)
             {
                 Extractor.Cost(resource, out int energy, out int mass);
-                BuildRow row = new(buildExtractor, "Extractor", energy, mass, resource.Resilience);
+                BuildRow row = new(buildExtractor, selected, "Extractor", energy, mass, resource.Resilience);
                 rows.Add(row);
             }
             Foundation foundation = selected.Piece as Foundation;
             if (buildOutpost != null && foundation != null)
             {
                 Outpost.Cost(Program.Game, out int energy, out int mass);
-                BuildRow row = new(buildOutpost, "Outpost", energy, mass, Outpost.Resilience);
+                BuildRow row = new(buildOutpost, selected, "Outpost", energy, mass, Outpost.Resilience);
                 rows.Add(row);
             }
             if (buildFactory != null && foundation != null)
             {
                 Factory.Cost(Program.Game, out int energy, out int mass);
-                BuildRow row = new(buildFactory, "Factory", energy, mass, Factory.Resilience);
+                BuildRow row = new(buildFactory, selected, "Factory", energy, mass, Factory.Resilience);
                 rows.Add(row);
             }
             if (buildTurret != null && foundation != null)
             {
                 foreach (var bp in Turret.GetBlueprints(Program.Game))
                 {
-                    BuildRow row = new(buildTurret, bp.Name, bp.Energy, bp.Mass, bp.Resilience);
+                    BuildRow row = new(buildTurret, bp);
                     rows.Add(row);
                 }
             }
             if (buildGenerator != null && foundation != null)
             {
                 Generator.Cost(Program.Game, out int energy, out int mass);
-                BuildRow row = new(buildGenerator, "Generator", energy, mass, Generator.Resilience);
+                BuildRow row = new(buildGenerator, selected, "Generator", energy, mass, Generator.Resilience);
                 rows.Add(row);
             }
         }
@@ -193,15 +195,19 @@ namespace WinFormsApp1
             SetReplaceRows(builder, selected);
 
             Display();
+
+            if (rows.All(r => r.Turret == null))
+            {
+                dataGridView1.Columns["Research"].Visible = false;
+                dataGridView1.Columns["Vision"].Visible = false;
+                dataGridView1.Columns["Attack"].Visible = false;
+                dataGridView1.Columns["Defense"].Visible = false;
+            }
             dataGridView1.Columns["Upgraded"].Visible = false;
             dataGridView1.Columns["Blueprint"].Visible = false;
-            dataGridView1.Columns["Research"].Visible = false;
-            dataGridView1.Columns["Vision"].Visible = false;
             dataGridView1.Columns["Movement"].Visible = false;
-            dataGridView1.Columns["Attack"].Visible = false;
-            dataGridView1.Columns["Defense"].Visible = false;
-            ShowDialog();
 
+            ShowDialog();
             return result;
         }
         private void SetReplaceRows(Piece builder, Tile selected)
@@ -222,10 +228,10 @@ namespace WinFormsApp1
                 int energy, mass;
                 foundationPiece.ReplaceOutpost(false, out energy, out mass, out replaceable);
                 if (replaceable)
-                    rows.Add(new(b.GetBehavior<IBuilder.IBuildOutpost>(), "Outpost", energy, mass, Outpost.Resilience, replace: true));
+                    rows.Add(new(b.GetBehavior<IBuilder.IBuildOutpost>(), selected, "Outpost", energy, mass, Outpost.Resilience, replace: true));
                 foundationPiece.ReplaceFactory(false, out energy, out mass, out replaceable);
                 if (replaceable)
-                    rows.Add(new(b.GetBehavior<IBuilder.IBuildFactory>(), "Factory", energy, mass, Factory.Resilience, replace: true));
+                    rows.Add(new(b.GetBehavior<IBuilder.IBuildFactory>(), selected, "Factory", energy, mass, Factory.Resilience, replace: true));
                 foreach (var bp in Turret.GetBlueprints(Program.Game))
                 {
                     foundationPiece.ReplaceTurret(false, bp.Laser, out energy, out mass, out replaceable);
@@ -234,7 +240,7 @@ namespace WinFormsApp1
                 }
                 foundationPiece.ReplaceGenerator(false, out energy, out mass, out replaceable);
                 if (replaceable)
-                    rows.Add(new(b.GetBehavior<IBuilder.IBuildGenerator>(), "Generator", energy, mass, Generator.Resilience, replace: true));
+                    rows.Add(new(b.GetBehavior<IBuilder.IBuildGenerator>(), selected, "Generator", energy, mass, Generator.Resilience, replace: true));
             }
         }
         internal void ReplaceCost(Tile selected, Piece builder, out int energy, out int mass)
@@ -340,6 +346,10 @@ namespace WinFormsApp1
                 dataGridView1.Columns["Notify"].Visible = true;
                 dataGridView1.Columns["Build"].Visible = true;
 
+                bool generator = rows.Any(r => r.Builder is IBuilder.IBuildGenerator);
+                dataGridView1.Columns["Value"].Visible = generator;
+                dataGridView1.Columns["Efficiency"].Visible = generator;
+
                 dataGridView1.Columns["Upgraded"].Visible = rows.Any(r => !string.IsNullOrWhiteSpace(r.Upgraded));
                 dataGridView1.Columns["Resilience"].Visible = rows.Count > 1;
                 dataGridView1.Columns["Weapons"].Visible = CheckStats(b => b.Attacker, a => a.Type != AttackType.Kinetic);
@@ -353,13 +363,14 @@ namespace WinFormsApp1
                 dataGridView1.Columns["Mech"].Visible = false;
 
                 dataGridView1.Columns["Ratio"].DefaultCellStyle.Format = "P0";
+                //dataGridView1.Columns["Efficiency"].DefaultCellStyle.Format = "P0";
                 dataGridView1.Columns["Resilience"].DefaultCellStyle.Format = "P0";
 
                 dataGridView1.Columns["Build"].HeaderText = "";
                 dataGridView1.Columns["Build"].DefaultCellStyle.Font = new Font(dataGridView1.DefaultCellStyle.Font, FontStyle.Bold);
 
-                bool CheckStats<T>(Func<MechBlueprint, IEnumerable<T>> Get, Func<T, bool> Predicate) =>
-                    rows.Any(r => r.Blueprint != null && Get(r.Blueprint).Any(Predicate));
+                bool CheckStats<T>(Func<IBlueprint, IEnumerable<T>> Get, Func<T, bool> Predicate) =>
+                    rows.Any(r => r.IBlueprint != null && Get(r.IBlueprint).Any(Predicate));
 
                 BuildRow.DataGridView1 = dataGridView1;
                 dataGridView1.Show();
@@ -397,7 +408,7 @@ namespace WinFormsApp1
                 }
                 else
                 {
-                    bool laser = row.Name.StartsWith("Laser");
+                    bool laser = row.Laser;
 
                     if (builder is IBuilder.IBuildMech buildMech)
                         this.result = buildMech.Build(selected, row.Blueprint);
@@ -440,29 +451,35 @@ namespace WinFormsApp1
             }
         }
 
-        public class BuildRow(IBuilder builder, string name, double energy, double mass, double resilience, bool replace = false)
+        public class BuildRow(IBuilder builder, Tile t, string name, double energy, double mass, double resilience, bool replace = false)
         {
+            private readonly Tile tile = t;
             private readonly bool replace = replace;
 
-            public BuildRow(IBuilder builder, string name, double energy, double mass, MechBlueprint blueprint)
-                : this(builder, name, energy, mass, blueprint?.Resilience ?? 0)
-            {
-                this.Blueprint = blueprint;
-            }
             public BuildRow(string name, Mech mech, MechBlueprint blueprint)
                 : this(null, name, 0, 0, blueprint)
             {
                 this.Mech = mech;
             }
+            public BuildRow(IBuilder builder, string name, double energy, double mass, MechBlueprint blueprint)
+                : this(builder, null, name, energy, mass, blueprint?.Resilience ?? 0)
+            {
+                this.Blueprint = blueprint;
+            }
 
+            public BuildRow(Turret.Blueprint turret)
+                : this(null, turret)
+            { }
+            public BuildRow(IBuilder builder, Turret.Blueprint turret)
+                : this(builder, turret, turret.Energy, turret.Mass, false)
+            { }
             public BuildRow(IBuilder builder, Turret.Blueprint turret, int energy, int mass, bool replace)
-                : this(builder, turret.Name, energy, mass, turret.Resilience, replace)
+                : this(builder, null, turret.Name, energy, mass, turret.Resilience, replace)
             {
                 this.Turret = turret;
             }
-            public BuildRow(Turret.Blueprint turret)
-                : this(null, turret, turret.Energy, turret.Mass, false)
-            { }
+
+            internal bool Laser => Name.StartsWith("Laser");
 
             public static DataGridView DataGridView1 { private get; set; }
             public IBuilder Builder { get; } = builder;
@@ -475,15 +492,15 @@ namespace WinFormsApp1
             {
                 get
                 {
-                    if (IBlueprint != null)
+                    if (IBlueprint != null && !replace)
                         return Program.GetNotify(IBlueprint);
-                    return Program.GetNotify(Builder, replace);
+                    return Program.GetNotify(Builder, replace, Laser);
                 }
                 set
                 {
-                    if (IBlueprint != null)
+                    if (IBlueprint != null && !replace)
                         Program.SetNotify(IBlueprint, value);
-                    Program.SetNotify(Builder, value, replace);
+                    Program.SetNotify(Builder, value, replace, Laser);
                 }
             }
 
@@ -491,6 +508,31 @@ namespace WinFormsApp1
             public Turret.Blueprint Turret { get; }
             public MechBlueprint Blueprint { get; }
             public IBlueprint IBlueprint => (IBlueprint)Blueprint ?? Turret;
+
+            public string Value
+            {
+                get
+                {
+                    if (Builder is IBuilder.IBuildGenerator && tile != null)
+                    {
+                        Generator.PlacementEfficiency(tile, out double value, out _);
+                        return value.ToString("0.0");
+                    }
+                    return "";
+                }
+            }
+            public string Efficiency
+            {
+                get
+                {
+                    if (Builder is IBuilder.IBuildGenerator && tile != null)
+                    {
+                        Generator.PlacementEfficiency(tile, out _, out double efficiency);
+                        return efficiency.ToString("P0");
+                    }
+                    return "";
+                }
+            }
 
             public string Upgraded => Blueprint?.UpgradeFrom?.ToString() ?? string.Join(", ", Blueprint?.ComboFrom ?? []);
             public int? Research => IBlueprint?.ResearchLevel;
@@ -507,14 +549,14 @@ namespace WinFormsApp1
 
             public string Build
             {
-                get => Mech != null ? "COMBINE" : Program.Game.Player.Has(Energy, Mass) ? "BUILD" : "";
+                get => Mech != null ? "COMBINE" : Program.Game.Player.Has(Energy, Mass)
+                    && !(Builder is IBuilder.IBuildGenerator && Value.StartsWith('-')) ? "BUILD" : "";
                 set => DataGridView1.Invalidate();
             }
 
             private int? FormatDef(DefenseType type)
             {
-                var mechBp = IBlueprint as MechBlueprint;
-                var kill = mechBp?.Killable?.Where(k => k.Type == type).SingleOrDefault();
+                var kill = IBlueprint?.Killable?.Where(k => k.Type == type).SingleOrDefault();
                 return kill?.Defense;
             }
             private string FormatAtt(Func<IAttacker.Values, string> Get)

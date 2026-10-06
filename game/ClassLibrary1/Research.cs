@@ -13,7 +13,7 @@ namespace ClassLibrary1
     [DataContract(IsReference = true)]
     public class Research : IResearch
     {
-        public const int StartResearch = 20;
+        public const int StartResearch = 0;
         public readonly Game Game;
         Game IResearch.Game => Game;
 
@@ -74,10 +74,10 @@ namespace ClassLibrary1
             this._lastSeen = [];
             this._researchedTypes = [];
             this._progress = [];
-            this._choices = new() { { _researching, 50 } };
+            this._choices = new() { { _researching, 40 } };
 
             this._researchLast = 0;
-            this._nextAvg = 39;
+            this._nextAvg = 45;
 
             this._blueprints = [];
 
@@ -251,8 +251,13 @@ namespace ClassLibrary1
             //limit max research choices
             if (type == Type.ResearchChoices && _numChoices == MaxChoices)
                 return false;
-            //ensure combine mech buffer
-            if (type == Type.CombineMechs && GetTotalLevel() - Game.Consts.CombineResearchBuffer * 1.69 < Mech.CombineLevel(Game) + 13)
+
+            bool BlockResearch(Type check, double level) => (type == check && GetTotalLevel() + Game.Rand.OE(16.9) < level);
+            //ensure mech upg doesnt come too early to effectively upgrade anything
+            if (BlockResearch(Type.MechUpgrades, Game.Consts.ResearchFactor + Game.Rand.OEInt(169)))
+                return false;
+            //maintain combine mech buffer
+            if (BlockResearch(Type.CombineMechs, Mech.CombineLevel(Game) + Game.Consts.CombineResearchBuffer * 1.69))
                 return false;
 
             //certain types can only be researched once
@@ -305,11 +310,13 @@ namespace ClassLibrary1
 
         private void GetCostParams(int excess, int previous, out double nextAvg, out double nextDev, out double nextOE, out double nextMin)
         {
+            //consts?
             double mult = (1 - Math.Pow(previous / (double)_researchLast, _researchLast / Game.Consts.ResearchFactor));
             if (IsUpgradeOnly(_researching, previous))
                 mult *= .65;
-            double padding = Game.Consts.CoreResearch * .91;
-            mult *= ((_researchLast + _progress.Values.Sum() + padding) / (1.0 + Game.Turn) + padding) / (26.0 + .21 * Game.Turn + padding);
+            double padding = Consts.CoreResearch * .91;
+            //TODO: compare with enemy research factor growth 
+            mult *= ((_researchLast + _progress.Values.Sum() + padding) / (1.0 + Game.Turn) + padding) / (39 + Game.Turn / 3.9 + padding);
             nextAvg = GetNext(_nextAvg) * mult;
             this._nextAvg += nextAvg;
 
@@ -320,6 +327,7 @@ namespace ClassLibrary1
             nextMin = 1 + Math.Max(excess, 0);
             nextMin = Game.Rand.GaussianOE(nextMin * 1.3 + 26, .13, .13, nextMin);
 
+            nextAvg += padding;
             nextAvg = (GetNext(_researchLast) + nextAvg) / 2.0;
             nextAvg = Game.Rand.GaussianOE(nextAvg, nextDev * 2.1, nextOE * 1.3, nextAvg > nextMin ? nextMin : 1);
             nextAvg = (_researchLast + nextAvg + _nextAvg) / 2.0 - _researchLast;
@@ -456,6 +464,7 @@ namespace ClassLibrary1
 
             return retVal.AsReadOnly();
 
+            //TODO: const
             static double GetResearch(double research, double type) =>
                 research + .78 * GetNext(research) * type / _avgTypeCost;
         }
@@ -498,13 +507,24 @@ namespace ClassLibrary1
         public static readonly HashSet<Type> KeyTechs = [ Type.Factory, Type.TurretRange, Type.ConstructorDefense, Type.ConstructorMove,
                 Type.FactoryRepair, Type.BuildingAutoRepair, Type.ReplaceBuildings, Type.MechArmor, Type.MechUpgrades, ]; // Type.FactoryConstructor,
         //pushes up min research requirement
-        public static readonly Type[] EndTechs = [Type.AmbientGenerator, Type.ExtractorValue, Type.RepairDrone, Type.Missile, ];
+        public static readonly Type[] EndTechs = [Type.AmbientGenerator, Type.ExtractorValue, Type.RepairDrone, Type.Missile,];
 
         //public static readonly Dictionary<Type, Type[,]> Dependencies = new()
         //{
         //    { Type.Mech, new Type[,] { } },
         //    { Type.CoreShields, new Type[,]          { { Type.Mech, Type.OptionA1 }, { Type.OptionB1, Type.OptionB2 }, } },
         //    { Type.Constructor, new Type[,]          { { Type.CoreShields, }, } }, 
+
+        //Early type: Mech
+        //Early type: CoreDefense
+        //Early type: Outpost
+        //Early type: Constructor
+        //Early type: OutpostRepair
+        //Early type: BuildingDefense
+        //Early type: ConstructorCost
+        //Early type: MechVision
+        //Early type: MechAttack
+        //Early type: MechShields
 
         public static readonly Dictionary<Type, Type[]> Dependencies = new()
         {
@@ -531,12 +551,12 @@ namespace ClassLibrary1
             { Type.MechExplosives, new Type[]       { Type.Mech, Type.MechRange, Type.MechResilience, } },
             { Type.CombineMechs, new Type[]         { Type.Mech, Type.MechLasers, Type.MechExplosives, } }, //end
 
-            { Type.TurretAttack, new Type[]         { Type.Turret, Type.MechAttack, } }, //delay
-            { Type.TurretRange, new Type[]          { Type.Turret, Type.TurretAttack, Type.MechRange, } },
+            { Type.TurretAttack, new Type[]         { Type.Turret,Type.Disband, Type.MechAttack, } }, //delay
+            { Type.TurretRange, new Type[]          { Type.Turret, Type.TurretAttack, Type.ReplaceBuildings, Type.MechRange,  } },
             { Type.LaserTurret, new Type[]          { Type.Turret, Type.TurretRange, Type.MechArmor, Type.MechLasers, } },
             //{ Type.TurretExplosives, new Type[]     { Type.Turret, Type.TurretRange, Type.MechExplosives } }, //end
             { Type.TurretShields, new Type[]        { Type.Turret, Type.MechShields, } },
-            { Type.TurretDefense, new Type[]        { Type.Turret, Type.TurretShields, Type.MechDefense, } }, 
+            { Type.TurretDefense, new Type[]        { Type.Turret, Type.TurretShields, Type.Disband, Type.MechDefense, } }, 
             //{ Type.TurretArmor, new Type[]          { Type.Turret, Type.TurretDefense, Type.OutpostArmor, Type.CoreArmor } },
             { Type.TurretAutoRepair, new Type[]     { Type.Turret, Type.TurretDefense, Type.FactoryAutoRepair, } },
 
@@ -547,25 +567,25 @@ namespace ClassLibrary1
 
             { Type.FactoryRepair, new Type[]        { Type.Factory, } },
             //{ Type.FactoryConstructor, new Type[]   { Type.Factory, Type.FactoryRepair, Type.ConstructorCost, } },
-            { Type.FactoryShields, new Type[]       { Type.Factory, Type.ConstructorDefense, Type.BuildingDefense, } }, //Type.FactoryConstructor, 
+            { Type.FactoryShields, new Type[]       { Type.Factory, Type.ConstructorDefense, Type.OutpostArmor, } }, //Type.FactoryConstructor, 
             { Type.FactoryAutoRepair, new Type[]    { Type.Factory, Type.FactoryRepair, Type.BuildingAutoRepair, } },
-            { Type.Missile, new Type[]              { Type.Factory, Type.FactoryShields, Type.FactoryAutoRepair, Type.CoreArmor, } }, //Type.FactoryConstructor, 
+            { Type.Missile, new Type[]              { Type.Factory, Type.FactoryShields, Type.FactoryAutoRepair, Type.TurretRange, Type.ResearchChoices, } }, //Type.FactoryConstructor, 
             { Type.MissileCost, new Type[]          { Type.Factory, Type.Missile, } }, //end
             { Type.MissileRange, new Type[]         { Type.Factory, Type.Missile, } }, //end
             
             { Type.BuildingDefense, new Type[]      { Type.Constructor, } }, //quick
-            { Type.BuildingAutoRepair, new Type[]   { Type.BuildingDefense, } },
-            { Type.OutpostArmor, new Type[]         { Type.BuildingDefense, Type.Outpost, Type.MechArmor, } },
-            { Type.CoreArmor, new Type[]            { Type.CoreDefense, Type.BuildingAutoRepair, Type.OutpostArmor, } },
-            { Type.BuildingCost, new Type[]         { Type.BuildingDefense, Type.Turret, Type.Factory, Type.ConstructorCost, } },
+            { Type.BuildingAutoRepair, new Type[]   { Type.BuildingDefense, Type.Outpost, } },
+            { Type.OutpostArmor, new Type[]         { Type.Outpost, Type.MechArmor, } },
+            { Type.BuildingCost, new Type[]         { Type.BuildingDefense, Type.Turret, Type.Factory, } },
+            { Type.CoreArmor, new Type[]            { Type.FactoryShields, Type.BuildingCost, Type.CoreDefense, } },
             { Type.Disband, new Type[]              { Type.Factory, } }, //quick
             { Type.ReplaceBuildings, new Type[]     { Type.Disband, Type.Turret, } },
-            { Type.AmbientGenerator, new Type[]     { Type.ReplaceBuildings, Type.LaserTurret, } }, //end
+            { Type.AmbientGenerator, new Type[]     { Type.CoreArmor, Type.ReplaceBuildings, Type.LaserTurret, } }, //end
             { Type.ScrapResearch, new Type[]        { Type.Turret, } },
-            { Type.ResearchChoices, new Type[]      { Type.ScrapResearch, } },
             { Type.BurnMass, new Type[]             { Type.Factory, } },
-            { Type.FabricateMass, new Type[]        { Type.ResearchChoices, Type.BurnMass, Type.TurretAutoRepair, } },
-            { Type.ExtractorValue, new Type[]       { Type.FabricateMass, Type.BuildingCost, } }, //end
+            { Type.ResearchChoices, new Type[]      { Type.ScrapResearch, Type.BurnMass, } },
+            { Type.FabricateMass, new Type[]        { Type.ResearchChoices, Type.FactoryAutoRepair, } },
+            { Type.ExtractorValue, new Type[]       { Type.CoreArmor, Type.FabricateMass, } }, //end
             
             //Type.BuildingResilience - not extractor??
             // Constructor resilience ?

@@ -191,7 +191,7 @@ namespace ClassLibrary1
         {
             if (researchAvg < 0)
             {
-                energyInc += researchAvg * Game.Consts.MassPerResearchConversion * Game.Consts.EnergyMassRatio;
+                energyInc += researchAvg * Game.Consts.EnergyPerResearchConversion;
                 researchAvg = 0;
             }
             researchInc = MTRandom.Round(researchAvg + _researchRand * Game.Consts.IncomeDev(researchAvg), _researchRound);

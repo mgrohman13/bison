@@ -16,8 +16,9 @@ namespace ClassLibrary1
         public Game Game { get; private set; }
 
         private Type _type;
-        //private double _research;
-        private double _difficulty;
+        private double _difficulty, _offset;
+
+        private double TotResearch => Math.Max(0, Game.Consts.ResearchFactor * (_difficulty - 1) + _offset);
 
         private readonly double[] _startMult, _multsMult, _startMake, _multsMake;
 
@@ -57,12 +58,13 @@ namespace ClassLibrary1
             for (int a = 0; a < _multsMake.Length; a++)
                 _multsMake[a] = Game.Rand.GaussianCapped(_multsMake[a], .13, .1);
         }
-        public EnemyResearch(Game game)
+        public EnemyResearch(Game game) : this()
         {
             Game = game;
             _type = NoType;
-            //_research = 0;
+
             _difficulty = 1;
+            _offset = 0;
 
             _unlockTurns = GenUnlockTurns(game.Consts);
         }
@@ -103,14 +105,29 @@ namespace ClassLibrary1
             if (Game.Rand.Bool())
                 _type = Game.Rand.Bool() ? NoType : Game.Rand.SelectValue(Enum.GetValues<Type>()
                     .Where(t => Research.IsMech(t) && TypeVailable(t)));
-            //_research += Game.Rand.OE(difficulty);
             _difficulty = difficulty;
+
+            double player = Game.Player.Research.GetBlueprintLevel();
+            player -= Game.Rand.DoubleHalf(Math.Min(player, Game.Consts.ResearchFactor)); //TODO:???
+            double diff = (player - TotResearch) * Game.Consts.EnemyResearchAdjust;
+            diff = Game.Rand.OE(diff);
+            diff += Math.Sign(-_offset) * Game.Rand.DoubleFull(Math.Sqrt(Math.Abs(_offset) * Game.Consts.EnemyResearchAdjust + 1) - 1);
+            if (diff < 0)
+                diff = Game.Rand.DoubleHalf(diff);
+            else if (Game.Rand.DoubleFull(Game.Enemy.Energy) < Game.Rand.DoubleFull(diff * Game.Consts.EnergyPerResearchConversion))
+                diff = 0;
+            else
+                ;
+
+            //buy or sell some research to keep up with the player
+            Game.Enemy.AddResources(-diff * Game.Consts.EnergyPerResearchConversion);
+            _offset += diff;
         }
 
         internal bool TypeVailable(Type type) => !_unlockTurns.ContainsKey(type) || _unlockTurns[type] < Game.Turn;
-        public int GetBlueprintLevel() => Game.Rand.Round(Game.Consts.ResearchFactor * (_difficulty - 1));// + _research);
-        public int GetMinCost() => Game.Rand.Round(Math.Pow(GetBlueprintLevel() + 7.8 * Game.Consts.ResearchFactor, 0.65));
-        public int GetMaxCost() => Game.Rand.Round(Math.Pow(GetBlueprintLevel() + .39 * Game.Consts.ResearchFactor, 1.04)) + 390;
+        public int GetBlueprintLevel() => Game.Rand.Round(TotResearch);
+        public int GetMinCost() => Game.Rand.Round(Math.Pow(TotResearch + 7.8 * Game.Consts.ResearchFactor, 0.65));
+        public int GetMaxCost() => Game.Rand.Round(Math.Pow(TotResearch + .39 * Game.Consts.ResearchFactor, 1.04)) + 390;
 
         public double GetMult(Type type, double pow)
         {

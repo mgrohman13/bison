@@ -38,11 +38,22 @@ namespace ClassLibrary1.Pieces.Players
         public Turret ReplaceTurret(bool doReplace, bool laser, out int energy, out int mass, out bool replaceable)
         {
             replaceable = HasBehavior<IBuilder.IBuildTurret>();
-            var b = Turret.GetBlueprints(Game)[laser ? 1 : 0];
+
+            int a = laser ? 1 : 0;
+            var blueprints = Turret.GetBlueprints(Game);
+            replaceable &= a < blueprints.Count;
+            if (!replaceable)
+            {
+                energy = mass = 0;
+                return null;
+            }
+
+            var b = blueprints[a];
             int energyCost = b.Energy;
             int massCost = b.Mass;
             if (this is Turret turret)
                 replaceable &= (turret.Version.Laser != laser || turret.Version.Version < b.Version);
+
             return Replace(doReplace, ref replaceable, out energy, out mass, energyCost, massCost, f => Turret.NewTurret(f, laser));
         }
         public Generator ReplaceGenerator(bool doReplace, out int energy, out int mass, out bool replaceable)
@@ -59,7 +70,6 @@ namespace ClassLibrary1.Pieces.Players
             replaceable &= CanReplace<T>(out var tuple) && Game.Player.Research.HasType(Research.Type.ReplaceBuildings);
             if (replaceable)
             {
-
                 double mult = Game.Consts.UpgRefundValue / Game.Consts.DisbandValue;
                 DisbandValue(out double e, out double m);
                 e *= mult;

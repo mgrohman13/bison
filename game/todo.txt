@@ -1,5 +1,87 @@
 
-NEW			
+NEW		
+		turrets
+			inc overall cost
+			inc early def, att
+			reduce range
+			kinetic always melee
+				buff melee?
+				laser chance of weaker?
+	
+		research victory?
+			missile?
+		
+		alien combine
+			no advantage, strict equal value conversion
+			when hidden
+				when jumping into wormhole?
+		generate stronger aliens when more energy?
+	
+		more, weaker artifacts?
+			randomize ratios
+	
+		inc EnemyResearchAdjust?
+		reduce chance to defend with defense for higher values by some power?
+		reduce enemy income balance factor 
+		lose some small stockpiled resources pct?
+			but balance with enemy energy?
+		include amt of energy in enemy research conversion?
+			and make spawns somehwat depenedent on relative strength?
+		constructor def upgs suck later
+			drone tho?
+				def upg increases turns??
+		inc some consts randomness (lower div)?
+			e.g. EnemyResearchAdjust
+		cost-balance new armor full amt?
+			upg
+			new mech -maybe not?
+		give enemy AddResources a multiplier for "balancing"
+			also nee dto rework die system
+		inc morale when aliens go through wormhole?
+		fewer/stronger aliens
+			+mechs?
+			alien combine?
+			global inc to mults?
+		mechs count as IsUpgradeOnly?
+		having to reload turrets on replace is anoying 
+		EnemyResearch EndTurn player -=
+		name laser turrets differently?
+		always notify on upg turrets- ignore cboxes? 
+		turret ranges absurd?
+		turret cost
+			vision?
+			inc range cost?
+		turret melee weaker?
+		
+		limit extreme move maxes like vision?
+			for perf 
+
+		cant see raw terrain-less range
+			shift?
+
+		make replace key tech?
+		buff core energy too?
+		starting constructor can get worse "upgrde"?
+			if upg value roll is low 
+		outpost more expensive than turret??
+			outpot not priced well without replace
+			buff outpost def? on par with turret?
+
+		alien attempts to attack with 1 att from low ground 
+		outpost/turret show build range on info form?
+
+		when extractor dies, randomize resource resilience?
+			"fixes" 2 "remember" things: 
+				what the resilience was after destroyed
+				what the cost was before destroyed 
+			randomize anything else?
+			
+		initial path find to core not working sometimes
+
+		redo income reference now that enemy base energy is minimal?
+	
+		replace button show current turret for comparis like mech upg 
+		
 		research new techs
 			more eco 
 				biomass research
@@ -110,6 +192,9 @@ NEW
 		rethink complete research redo every step??
 
 UP NEXT 	
+		turret bps
+			make energy/mass ratio partially influenced by ratio from mech cost 
+
 		turret upgs
 			make upg instead of replace to have variable refund?
 		make drone/extractor/portal def more consistent  
@@ -123,8 +208,10 @@ UP NEXT
 		merge evaluateCache and heightCache
 			clear on new plateau point add 
 		retreat paths still not working well	
-		randomize more map consts
-			resource pool
+		randomize more consts
+			MIN_RANGED
+			map consts
+				esource pool
 		attack upg ordering / upgs
 			use type/ranged? some consistent ordwering?
 		check resilience cost 

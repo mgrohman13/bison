@@ -66,8 +66,9 @@ namespace ClassLibrary1.Pieces.Enemies
             return obj;
         }
 
+        //Math.Sqrt()
         internal override double Cost => _energy
-            * Research.GetResearchMult(Game.Consts, _research) / Research.GetResearchMult(Game.Consts, Game.Enemy.Research.GetBlueprintLevel()); //Math.Sqrt()
+            * Research.GetResearchMult(Game.Consts, _research) / Research.GetResearchMult(Game.Consts, Game.Enemy.Research.GetBlueprintLevel());
 
         public override void OnDeserialization(object sender)
         {

@@ -78,7 +78,7 @@ namespace ClassLibrary1
                 { UpgType.DroneTurns, new(Type.RepairDrone, 7.8, 0.45) },
                 /*UpgType.ExtractorResilience*/
                 { UpgType.ExtractorCost, new(Type.Mech, 0.10, true) },
-                { UpgType.ExtractorDefense, new(Type.Mech, 16.90, 0.20, 3.90, 1.30) },
+                { UpgType.ExtractorDefense, new(Type.Mech, 16.90, 0.20, 3.90, 3.50) },
                 { UpgType.ExtractorSustain, new(Type.Mech, 1, 0.10, min: 1) },
                 { UpgType.ExtractorValue, new(Type.Mech, 1, 0.25, min: 1) },
                 { UpgType.ExtractorVision, new(Type.Mech, 5, 0.80) },
@@ -93,14 +93,14 @@ namespace ClassLibrary1
                 { UpgType.OutpostCost, new(Type.Outpost, 0.35, true) },
                 { UpgType.OutpostDefense, new(Type.Outpost, 9.10, 0.30, add: 2.40) },
                 { UpgType.OutpostRepair, new(Type.Outpost, 3.50, 0.25, 1.80) },
-                { UpgType.OutpostVision, new(Type.Outpost, 9.10, 0.40 ) },          
-                { UpgType.TurretAttack, new(Type.Turret, 8.00, 0.70, 1.69, 2.10) },
+                { UpgType.OutpostVision, new(Type.Outpost, 9.25, 0.40 ) },
+                { UpgType.TurretAttack, new(Type.Turret, 13.00, 0.70, Math.PI, 5.20) },
                 { UpgType.TurretCost, new(Type.Turret, 0.30, true) },
                 { UpgType.TurretProtection, new(Type.Turret, 11.00, 0.55, 5.20, 1.69) },
-                { UpgType.TurretDefense, new(Type.Turret, 5.00, 0.25, add: 9.10) },
-                { UpgType.TurretRange, new(Type.Turret, 13.00, 0.50, 1.75, Attack.MIN_RANGED) },
+                { UpgType.TurretDefense, new(Type.Turret, 8.00, 0.25, add: 8.00) },
+                { UpgType.TurretRange, new(Type.Turret, 12.00, 0.50, 1.75, Attack.MIN_RANGED * 2.1) },
                 { UpgType.TurretResilience, new(Type.Turret, TurretResilience, true) },
-                { UpgType.TurretVision, new(Type.Turret, 10.00, 0.45, 1.90) },
+                { UpgType.TurretVision, new(Type.Turret, 10.50, 0.45, 1.90) },
 
                 //{ UpgType.TurretExplosivesAttack, new(Type.TurretExplosives, 6, 0.65) },
                 //{ UpgType.TurretExplosivesRange, new(Type.TurretExplosives, 9, 0.40, 1.55, Attack.MIN_RANGED - 1) },
@@ -115,7 +115,8 @@ namespace ClassLibrary1
 
         internal string GetUpgInfo(Game game, Type type, double prevMult, double nextMult)
         {
-            return UpgTypes[type].Where(upgType => !upgType.ToString().Contains("Vision"))
+            return UpgTypes[type].Where(upgType => !upgType.ToString().Contains("Vision")
+                    && !upgType.ToString().Contains("Resilience"))
                 .Where(upgType => game.Player.Research.HasType(UpgParams[upgType].Preq))
                 .Select(upgType =>
                 {
@@ -163,13 +164,13 @@ namespace ClassLibrary1
                 bool neg = add < 0;
                 if (neg)
                     add *= -1;
-                double Dev() => Game.Rand.GaussianOE(.13, .13, .13);
+                double Dev() => Game.Rand.GaussianOE(.169, .26, .21);
                 double Min(double value, double mult) => Game.Rand.GaussianCapped(value * mult, Dev(), value * Math.Max(mult * 2 - 1, 0));
 
-                this.avg = Game.Rand.GaussianCapped(avg, Dev() / 2.5, Min(avg, .78));
-                this.pow = Game.Rand.GaussianCapped(pow, Dev() / 3.0, Min(pow, .91));
-                this.rmp = Game.Rand.GaussianCapped(rmp, Dev() / 2.0, Min(rmp, .65));
-                this.add = Game.Rand.GaussianCapped(add, Dev() / 1.5, Min(add, .52));
+                this.avg = Game.Rand.GaussianCapped(avg, Dev() / 2.5, Min(avg, .65));
+                this.pow = Game.Rand.GaussianCapped(pow, Dev() / 3.0, Min(pow, .78));
+                this.rmp = Game.Rand.GaussianCapped(rmp, Dev() / 2.0, Min(rmp, .52));
+                this.add = Game.Rand.GaussianCapped(add, Dev() / 1.5, Min(add, .39));
 
                 if (neg)
                     this.add *= -1;
@@ -200,7 +201,7 @@ namespace ClassLibrary1
         private static readonly ReadOnlyDictionary<Type, UpgType[]> UpgTypes = new Dictionary<Type, UpgType[]>() {
             { Type.AmbientGenerator, new[] { UpgType.AmbientGenerator, UpgType.AmbientGeneratorCost, } },
             { Type.BuildingCost, new[] {  UpgType.OutpostCost, UpgType.TurretCost, UpgType.FactoryCost,  } },
-            { Type.BuildingDefense, new[] { UpgType.ExtractorDefense, UpgType.ExtractorVision, UpgType.OutpostDefense, UpgType.FactoryDefense, UpgType.FactoryVision, } },
+            { Type.BuildingDefense, new[] { UpgType.ExtractorDefense, UpgType.ExtractorVision, UpgType.OutpostDefense, UpgType.OutpostVision, UpgType.FactoryDefense, UpgType.FactoryVision, } },
             //{ Type.CombineMechs, new[] { UpgType.CombineMechs, } },
             { Type.ConstructorCost, new[] { UpgType.ConstructorCost, UpgType.DroneCost, } },
             { Type.ConstructorDefense, new[] { UpgType.ConstructorDefense, UpgType.DroneDefense, } },
@@ -214,7 +215,7 @@ namespace ClassLibrary1
             { Type.RepairDrone, new[] { UpgType.DroneRepair, UpgType.DroneTurns, } },
             { Type.TurretAttack, new[] { UpgType.TurretAttack, UpgType.OutpostAttack, } },
             { Type.TurretDefense, new[] { UpgType.TurretDefense, UpgType.TurretProtection, UpgType.TurretResilience, } },
-            { Type.TurretRange, new[] { UpgType.TurretRange, UpgType.TurretVision, UpgType.OutpostVision, } }, 
+            { Type.TurretRange, new[] { UpgType.TurretRange, UpgType.TurretVision, } },
         }.AsReadOnly();
 
         internal enum UpgType

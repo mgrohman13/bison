@@ -20,14 +20,14 @@ namespace ClassLibrary1.Pieces.Players
         //private readonly double _shieldMult, _armorMult, _rounding;
         //private readonly double[] _attMult = new double[MAX_ATTACKS];
 
-        internal readonly Blueprint Version;
+        public readonly Blueprint Version;
         //{
         //    get;
         //    private set;
         //}
 
         private Turret(Tile tile, bool laser)
-            : base(tile, 0)
+            : base(tile, GetBlueprint(laser, GetValues(tile.Map.Game)).Vision)
         {
             //this._shieldMult = Game.Rand.GaussianCapped(1, .13, .5);
             //this._armorMult = Game.Rand.GaussianCapped(1 / _shieldMult, .13, .5 / _shieldMult);
@@ -41,15 +41,20 @@ namespace ClassLibrary1.Pieces.Players
             //    attMults *= mult;
             //}
 
-            Values values = GetValues(Game);
-            this.Version = laser ? values.Laser : values.Turret;
-            this.Vision = Version.Vision;
+            this.Version = GetBlueprint(laser, GetValues(Game));
 
             SetBehavior(
                 new Killable(this, Version.Killable, Version.Resilience),
-                new Attacker(this, Version.Attacker));
+                new Attacker(this, Version.Attacker),
+                new Builder.BuildTurret(this, new())
+            );
             Unlock();
         }
+        private static Blueprint GetBlueprint(bool laser, Values values)
+        {
+            return laser ? values.Laser : values.Turret;
+        }
+
         internal static Turret NewTurret(Foundation foundation, bool laser)
         {
             Tile tile = foundation.Tile;
@@ -73,11 +78,12 @@ namespace ClassLibrary1.Pieces.Players
             mass = Version.Mass;
         }
 
-        //TODO:
-        public bool CanUpgrade(Game game)
+        public bool CanUpgrade(Game game) => CanUpgrade(game, out _);
+        public bool CanUpgrade(Game game, out string version)
         {
             Values values = GetValues(game);
-            Blueprint bp = Version.Laser ? values.Laser : values.Turret;
+            Blueprint bp = GetBlueprint(Version.Laser, values);
+            version = (bp.Laser ? "Laser " : "Kinetic ") + bp.Version.ToString();
             return Version.Version < bp.Version;
         }
 
@@ -163,10 +169,21 @@ namespace ClassLibrary1.Pieces.Players
 
             public void Init(Game game)
             {
+                UpgradeBuildingCost(game, 1);
+
                 Consts consts = game.Consts;
                 //TODO: increase on TurretShields
                 SetCost(consts, .52, .91, out this.energy, out this.mass);
                 SetCost(consts, 1, consts.EnergyMassRatio, out this.energyLaser, out this.massLaser);
+
+                UpgradeTurretDefense(game, 1);
+                UpgradeTurretRange(game, 1);
+                UpgradeTurretAttack(game, 1);
+            }
+            private void SetCost(Consts consts, ref double energy, ref double mass)
+            { 
+                double r = energy / mass;
+                SetCost(consts, r, r, out energy, out mass);
             }
             private void SetCost(Consts consts, double r1, double r2, out double e, out double m)
             {
@@ -177,23 +194,32 @@ namespace ClassLibrary1.Pieces.Players
                 //e + m * c = v  
                 //e = m * r
                 e = v / (1 + c / r);
-                e = Game.Rand.GaussianCapped(e, Dev(e, .13), Math.Max(2 * e - v, 0));
+                e = Game.Rand.GaussianCapped(e, .091, Math.Max(2 * e - v, 0));
                 m = (v - e) / c;
-                m = Rand(m, Dev(m, .026), 0);
-                static double Dev(double ratio, double dev) => Math.Min(dev, dev / ratio);
+                m = Rand(m, .039, 0);
             }
 
             private void Generate(Game game, bool laser)
             {
                 Research research = game.Player.Research;
+                Research.Type type = ((IResearch)research).GetType();
                 Blueprint Gen()
                 {
+                    var prev = GetBlueprint(laser, this);
                     double energyCost = laser ? this.energyLaser : this.energy;
                     double massCost = laser ? this.massLaser : this.mass;
                     byte version = (laser ? Laser : Turret)?.Version ?? 0;
-                    double resilience = Game.Rand.GaussianCapped(this.resilience, .13 / this.resilience, Math.Max(2 * this.resilience - 1, 0));
+
+                    double vision = Rand(this.vision, .13, 1);
+                    if (type != Research.Type.TurretRange && prev != null)
+                        vision = Game.Rand.Range(vision, prev.Vision);
+
+                    double resilience = Game.Rand.GaussianCapped(this.resilience, .169 / this.resilience, Math.Max(2 * this.resilience - 1, 0));
+                    if (type != Research.Type.TurretDefense && prev != null)
+                        resilience = Game.Rand.Range(resilience, prev.Resilience);
+
                     return new(game, energyCost, massCost, laser, ++version, research.GetTotalLevel(), vision, resilience,
-                    GetKillable(research, laser), GetAttacks(game, laser));
+                        GetKillable(research, laser, prev), GetAttacks(game, laser, prev));
                 }
 
                 if (!laser)
@@ -203,12 +229,15 @@ namespace ClassLibrary1.Pieces.Players
 
                 this.Rounding = Game.Rand.NextDouble();
             }
-            public List<IKillable.Values> GetKillable(Research research, bool laser)
+            public List<IKillable.Values> GetKillable(IResearch research, bool laser, Blueprint prev)
             {
                 List<IKillable.Values> results = [];
+                bool rand = research.GetType() != Research.Type.TurretDefense && prev != null;
 
                 double d = this.def * (laser ? this.defLaser : 1);
                 int def = RandInt(d);
+                if (rand)
+                    def = Game.Rand.RangeInt(def, prev.Killable[0].Defense);
                 results.Add(new(CombatTypes.DefenseType.Hits, def));
 
                 if (laser || research.HasType(Research.Type.TurretShields))
@@ -216,24 +245,57 @@ namespace ClassLibrary1.Pieces.Players
                     CombatTypes.DefenseType type = laser ? CombatTypes.DefenseType.Armor : CombatTypes.DefenseType.Shield;
                     d = this.protection * (laser ? this.protLaser : 1);
                     def = RandInt(d);
+                    if (prev != null && prev.Killable.Count > 1 && rand)
+                        def = Game.Rand.RangeInt(def, prev.Killable[1].Defense);
                     results.Add(new(type, def));
                 }
 
                 return results;
             }
-            public List<IAttacker.Values> GetAttacks(Game game, bool laser)
+            public List<IAttacker.Values> GetAttacks(Game game, bool laser, Blueprint prev)
             {
+                Research.Type research = ((IResearch)game.Player.Research).GetType();
+                CombatTypes.AttackType type = laser ? CombatTypes.AttackType.Energy : CombatTypes.AttackType.Kinetic;
+
                 double a = this.att * (laser ? this.attLaser : 1);
                 int att = RandInt(a);
-                CombatTypes.AttackType type = laser ? CombatTypes.AttackType.Energy : CombatTypes.AttackType.Kinetic;
+                if (research != Research.Type.TurretAttack && prev != null)
+                    att = Game.Rand.RangeInt(att, prev.Attacker[0].Attack);
+
                 double range = this.range * (laser ? this.rangeLaser : 1);
-                range = Rand(range, .104, Attack.MIN_RANGED);
-                return [new(game.CombatTypes, type, att, range)];
+                range = Rand(range, .21, Attack.MIN_RANGED);
+                if (research != Research.Type.TurretRange && prev != null)
+                    range = Game.Rand.Range(range, prev.Attacker[0].Range);
+
+                int reload, max;
+                reload = Reload(type, att, out max);
+                if (research != Research.Type.TurretAttack && prev != null)
+                    reload = Game.Rand.RangeInt(reload, prev.Attacker[0].Reload);
+                reload = Math.Min(Math.Max(reload, 1), max);
+
+                List<IAttacker.Values> attacks = [new(type, att, range, reload)];
+                if (Game.Rand.Bool())
+                {
+                    type = CombatTypes.AttackType.Kinetic;
+                    double m = laser ? .39 : .52;
+                    int melee = RandInt(1 + m * a * Math.Sqrt(a / (double)att));
+                    int mr = Reload(type, melee, out _);
+                    attacks.Add(new(type, melee, Attack.MELEE_RANGE, mr));
+                }
+                return attacks;
+
+                int Reload(CombatTypes.AttackType type, int att, out int max)
+                {
+                    double r = (1 + game.CombatTypes.ReloadAvg(type, att)) / 2.0;
+                    max = att == 1 ? att : att - 1;
+                    int min = (int)Math.Ceiling(Math.Max(2 * r - max, 1));
+                    return r > min ? Game.Rand.GaussianCappedInt(r, .169, min) : min;
+                }
             }
             private static double Rand(double avg, double dev = .169, double min = .5) =>
                 Game.Rand.GaussianOE(avg, dev, dev / Math.E, min);
             private static int RandInt(double a) =>
-                Game.Rand.GaussianOEInt(a, .13, .091, 1);
+                Game.Rand.GaussianOEInt(a, .26, .13, 1);
 
             public void Upgrade(Game game, Research.Type type, double researchMult)
             {
@@ -269,6 +331,8 @@ namespace ClassLibrary1.Pieces.Players
             private void UpgradeBuildingCost(Game game, double researchMult)
             {
                 this.costMult = game.ResearchUpgValues.Calc(UpgType.TurretCost, researchMult);
+                SetCost(game.Consts, ref this.energy, ref this.mass);
+                SetCost(game.Consts, ref this.energyLaser, ref this.massLaser);
             }
             private void UpgradeTurretDefense(Game game, double researchMult)
             {
@@ -312,17 +376,27 @@ namespace ClassLibrary1.Pieces.Players
             public IReadOnlyList<IKillable.Values> Killable => killable;
             public IReadOnlyList<IAttacker.Values> Attacker => attacker;
 
-            public Blueprint(Game game, double energyCost, double massCost, bool laser, byte version, int researchLevel, double vision, double resilience,
+            public Blueprint(Game game, double e1, double m1, bool laser, byte version, int researchLevel, double vision, double resilience,
                 IReadOnlyList<IKillable.Values> killable, IReadOnlyList<IAttacker.Values> attacker)
                     : this(laser, version, researchLevel, vision, resilience, killable, attacker)
             {
                 MechBlueprint.CalcCost(game, Research.GetResearchMult(game.Consts, researchLevel), vision,
                     killable, resilience, attacker, null, out double energy, out double mass);
-                double total = energy + mass * game.Consts.EnergyMassRatio;
-                energy = total * energyCost;
-                mass = total * massCost;
+
+                //actual energy/mass ratio is the geomean of the preset turret target ratio and the blueprint ratio
+                double r = Math.Sqrt(energy / mass * e1 / m1);
+                double c = game.Consts.EnergyMassRatio;
+                //e + m * c = e1 + m1 * c   
+                double e = (e1 + m1 * c) / (c / r + 1);
+                double m = e / r;
+
+                double total = energy + mass * c;
+                energy = total * e;
+                mass = total * m;
                 MechBlueprint.RoundCosts(game, energy, mass, out this.Energy, out this.Mass);
             }
+
+            public override string ToString() => $"{Name} {Version}";
         }
     }
 }

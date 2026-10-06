@@ -222,21 +222,21 @@ namespace WinFormsApp1
                                 lbl7.Show();
                                 lblInf7.Show();
                                 lbl7.Text = "Energy";
-                                lblInf7.Text = FormatInc(energyInc, Program.Game.Consts.CoreEnergy);
+                                lblInf7.Text = FormatInc(energyInc, Consts.CoreEnergy);
                             }
                             if (massInc != 0)
                             {
                                 lbl8.Show();
                                 lblInf8.Show();
                                 lbl8.Text = "Mass";
-                                lblInf8.Text = FormatInc(massInc, Program.Game.Consts.CoreMass);
+                                lblInf8.Text = FormatInc(massInc, Consts.CoreMass);
                             }
                             if (researchInc != 0)
                             {
                                 lbl9.Show();
                                 lblInf9.Show();
                                 lbl9.Text = "Research";
-                                lblInf9.Text = FormatInc(researchInc, Program.Game.Consts.CoreResearch);
+                                lblInf9.Text = FormatInc(researchInc, Consts.CoreResearch);
                             }
                             string FormatInc(double inc, double coreValue)
                             {
@@ -783,8 +783,11 @@ namespace WinFormsApp1
         }
         public static bool HasAnyUpgrade(Tile tile)
         {
-            return HasUpgrade(tile, out _, out _, out _) || HasConstructorUpgrade(tile);
+            return HasUpgrade(tile, out _, out _, out _) || HasConstructorUpgrade(tile) || HasTurretUpgrade(tile);
         }
+
+        public static bool HasTurretUpgrade(Tile tile) =>
+            tile?.Piece is Turret turret && turret.CanUpgrade(Program.Game);
         public bool HasConstructorUpgrade()
         {
             return HasConstructorUpgrade(SelTile);
@@ -831,8 +834,8 @@ namespace WinFormsApp1
                     foundationPiece.ReplaceOutpost(false, out _, out _, out replaceable);
                 if (!replaceable)
                     foundationPiece.ReplaceFactory(false, out _, out _, out replaceable);
-                if (!replaceable)
-                    foreach (bool laser in (bool[])[false, true])
+                foreach (bool laser in (bool[])[false, true])
+                    if (!replaceable)
                         foundationPiece.ReplaceTurret(false, laser, out _, out _, out replaceable);
                 if (!replaceable)
                     foundationPiece.ReplaceGenerator(false, out _, out _, out replaceable);

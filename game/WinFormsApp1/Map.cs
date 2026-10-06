@@ -28,7 +28,13 @@ namespace WinFormsApp1
 
         private float xStart, yStart, _scale;
         private Point? _selected, _moused;
-        private bool viewAttacks = true, viewMoves = false, inEnemyTurn = false;//extendedRange = false,
+        private bool inEnemyTurn = false;
+        //private bool viewAttacks = true, viewMoves = false, inEnemyTurn = false;//extendedRange = false,
+        private int rangesIdx = 1;
+        private int RangesOption => rangesIdx % 5;
+        private bool viewAttacks => RangesOption == 1 || RangesOption == 2;
+        private bool viewMoves => RangesOption == 2 || RangesOption == 3;
+        private bool hideAll => RangesOption == 4;
 
         private readonly Timer timer;
         private readonly Stopwatch watch = new();
@@ -229,13 +235,21 @@ namespace WinFormsApp1
                                                 if (diff < distDiff)
                                                 {
                                                     distDiff = diff;
-                                                    //replace if direct path is better, otherwise append to move one step at a time
                                                     if (dist <= moveCur)
                                                     {
+                                                        //replace if direct path is better, otherwise append to move one step at a time
                                                         if (direct > newStep)
+                                                        {
+                                                            //since we aren't actually stopping somewhere on the previous line
+                                                            //ensure the rally point is the correct previous path tile
+                                                            if (move.Count > 0)
+                                                                move[^1] = tiles[b - 1];
                                                             move.Add(other);
+                                                        }
                                                         else
+                                                        {
                                                             move = [other];
+                                                        }
                                                         skip = b;
                                                     }
                                                 }
@@ -268,7 +282,7 @@ namespace WinFormsApp1
                             //save the initial stopping point 
                             if (limitMove && direct > innerRange && stop < 0)
                                 stop = skip;
-                            double Error() => total / (1ul << MTRandom.DOUBLE_BITS - Game.Rand.Round(2 + Math.Log2(skip)));
+                            double Error() => total / (1ul << (MTRandom.DOUBLE_BITS - Game.Rand.Round(2 + Math.Log2(skip))));
                         }
                         skip--;
                         //don't use initial stopping point if we can move all the way to the target
@@ -281,7 +295,7 @@ namespace WinFormsApp1
 
                     if (!Stop())
                     {
-                        mousePath = path;
+                        mousePath = [.. path.Distinct()];
                         Invalidate();
                         Invoke(() => ShowMouseInfo());
                     }
@@ -332,21 +346,7 @@ namespace WinFormsApp1
         //}
         internal void ToggleViewAttacks()
         {
-            if (viewAttacks)
-            {
-                if (viewMoves)
-                    viewAttacks = false;
-                else
-                    viewMoves = true;
-            }
-            else
-            {
-                if (viewMoves)
-                    viewMoves = false;
-                else
-                    viewAttacks = true;
-            }
-
+            this.rangesIdx++;
             RefreshRanges();
         }
 
@@ -483,7 +483,7 @@ namespace WinFormsApp1
                 if (Program.Game != null)
                 {
                     Tiles(e);
-                    if (!inEnemyTurn)
+                    if (!inEnemyTurn && !hideAll)
                         Ranges(e);
                     DrawMove(e);
 
@@ -648,6 +648,9 @@ namespace WinFormsApp1
                     reduceBlueprints[first] = distinct.All(bp => bp[0] != first || bp == mech);
                 }
             }
+            bool canCombine = true;
+            bool CanCombine(Piece piece) => canCombine && piece is Mech mech && mech.CanCombine;
+            canCombine = mechs.Where(CanCombine).Skip(1).Any();
 
             foreach (Piece piece in Program.Game.Map.GetVisiblePieces())
                 if (mapCoords.Contains(piece.Tile.X, piece.Tile.Y))
@@ -756,7 +759,8 @@ namespace WinFormsApp1
                         if (g != null || piece is Foundation)
                         {
                             AddFill(Brushes.DarkKhaki, rect);
-                            AddFill(indicatorBase, small);
+                            if (g == null)
+                                AddFill(indicatorBase, small);
                             if (g != null)
                                 letters.Add(rect, GetTopIncome(g));
                         }
@@ -774,11 +778,8 @@ namespace WinFormsApp1
                         }
                     }
 
-                    bool combine = false;
                     if (piece is PlayerPiece playerPiece)
                     {
-                        combine = playerPiece is Mech mech && mech.CanCombine;
-
                         if (piece is IKillable.IRepairable repairable)
                             if (playerPiece.IsRepairing())
                             {
@@ -810,17 +811,17 @@ namespace WinFormsApp1
 
                     PointF[] Corner() => [new(rect.X + rect.Width / 2f, rect.Y), new(rect.Right, rect.Y), new(rect.Right, rect.Y + rect.Height / 2f)];
                     bool hasUpgrade = Info.HasAnyUpgrade(piece.Tile);
-                    if (combine && hasUpgrade)
+                    if (hasUpgrade && CanCombine(piece))
                     {
                         PointF[] corner = Corner();
                         PointF mid = new(rect.X + rect.Width * 3f / 4f, rect.Y + rect.Height / 4f);
                         polygons[indicatorMerge].Add([corner[0], corner[1], mid]);
                         polygons[indicatorAccent].Add([corner[1], corner[2], mid]);
                     }
-                    else if (combine)
-                        polygons[indicatorMerge].Add(Corner());
                     else if (hasUpgrade)
                         polygons[indicatorAccent].Add(Corner());
+                    else if (CanCombine(piece))
+                        polygons[indicatorMerge].Add(Corner());
 
                     if (piece != null && piece.HasBehavior(out IKillable killable))
                     {
@@ -1034,7 +1035,7 @@ namespace WinFormsApp1
                     e.Graphics.FillPolygon(p.Key, polygon);
 
             var rs = Scale > scaleCutoff ? allrects : rects;
-            if (rs.Length > 0)// && Scale > scaleCutoff)
+            if (rs.Length > 0 && !hideAll)// && Scale > scaleCutoff)
                 e.Graphics.DrawRectangles(Pens.Black, rs);
             foreach (var l in lines)
                 foreach (var t in l.Value)
@@ -1389,7 +1390,7 @@ namespace WinFormsApp1
         {
             Tile tile = GetPathTile();
             IEnumerable<Point> enumerable = [];
-            if (piece.Tile.MoveDistTo(tile, movable.MoveCur) && !shift)
+            if (tile != null && piece.Tile.MoveDistTo(tile, movable.MoveCur) && !shift)
                 enumerable = Tile.GetVision(pp, tile.Location);
             if (!enumerable.Any())
                 enumerable = Tile.GetVision(Program.Game.Map, to.Location, pp.Vision);

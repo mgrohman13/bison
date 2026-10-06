@@ -96,7 +96,10 @@ namespace ClassLibrary1.Pieces.Behavior.Combat
                     if (defense != this && CombatTypes.SplashAgainst(defense) && DoCollateralDamage(defense.Piece, defense.DefenseCur))
                         defense.DamageOne(attack);
 
-            DamageOne(attack);
+            if (!Dead) //splash damage can kill a piece before the armor/shield itself is hit
+                DamageOne(attack);
+            else
+                ;
         }
         private void DamageOne(Attack a)
         {
@@ -116,7 +119,7 @@ namespace ClassLibrary1.Pieces.Behavior.Combat
             if (!Dead)
                 _defenseCur--;
             else
-                ;
+                ; //remove
 
             if (Type == DefenseType.Hits && Dead)
                 Piece.Die();

@@ -28,7 +28,7 @@ namespace ClassLibrary1
         internal readonly int ExploreForResearch;
 
         internal readonly double DifficultySetting, EnemyStartEnergy, ExploreEnergy, EnemyIncomeMatchFactor,
-            EnemyEnergy, EnemyEnergyRampTurns, EnemyUnlockTurns, EnemyTreasureMatch, DifficultyIncTurns;
+            EnemyEnergy, EnemyEnergyRampTurns, EnemyUnlockTurns, EnemyTreasureMatch, DifficultyIncTurns, EnemyResearchAdjust;
         internal readonly double DifficultyEnergyPow, DifficultyResearchPow, DifficultyAIPow, AgressionTurns;
         internal readonly double SpawnEnergyDiv, SpawnTurnAdd, SpawnTurnDiv, SpawnNeg;
         internal readonly double PortalSpawnTime, PortalSpawnStrMult, PortalCost, PortalExitDef, PortalEntranceDef,
@@ -36,7 +36,7 @@ namespace ClassLibrary1
 
         internal readonly double MoveDev, MoveLimitPow, MoveIncCost, MoveMaxCost, MoveLimitCost;
 
-        public readonly double CoreEnergy, CoreMass, CoreResearch;
+        public const double CoreEnergy = 550, CoreMass = 350, CoreResearch = 25; //energy -> 650?
         internal readonly double CoreEnergyLow, CoreEnergyMid, CoreEnergyHigh, CoreExtractTurns, IncomeDevAdd, IncomeDevDiv;
 
         internal readonly double DroneCost, DroneMassCostMult, DroneRefund;
@@ -68,6 +68,8 @@ namespace ClassLibrary1
 
         internal readonly double MassPerResearchConversion, GeneratorConstValue;
 
+        internal double EnergyPerResearchConversion => MassPerResearchConversion * EnergyMassRatio;
+
         //internal readonly double EnergyPerResearchConversion = MassPerResearchConversion * EnergyMassRatio;
 
         public Consts()
@@ -94,11 +96,11 @@ namespace ClassLibrary1
             MassPerArmor = EnergyPerShield / 2.0;
             RegenCostPassiveDiv = 2;
 
-            MechCostMult = Rand(5.2, div: 2, cap: .52);
+            MechCostMult = Rand(5.2, div: 2, cap: .52); //6.5
             MechCostPow = Rand(.65, div: 3, cap: .65);
             ResearchFactor = Rand(780 * Math.E, div: 4, cap: .91);
             CombineResearchBuffer = Rand(ResearchFactor, cap: .78);
-            TurretCost = Rand(.78, div: 3, cap: .78);
+            TurretCost = Rand(.91, div: 3, cap: .91);
 
             CostAttMoveDiv = Rand(3.9, div: 2, cap: .52);
             CostAttMovePow = Rand(.21, div: 3, cap: .65);
@@ -154,20 +156,21 @@ namespace ClassLibrary1
             ExploreEnergy = Rand(2600, div: 4, cap: .78);
             EnemyStartEnergy = Rand(5200, div: 2, cap: .52);
             EnemyIncomeMatchFactor = Rand(6500, div: 4, cap: .78);
-            EnemyEnergy = Rand(169, div: 3, cap: .65);
-            EnemyEnergyRampTurns = Rand(91, div: 2, cap: .52);
+            EnemyEnergy = Rand(65, div: 3, cap: .65);
+            EnemyEnergyRampTurns = Rand(39, div: 2, cap: .52);
             EnemyUnlockTurns = Rand(210, div: 2, cap: .65);
             EnemyTreasureMatch = Rand(.65 * Math.Sqrt(DifficultySetting), div: 2, cap: .52);
             DifficultyIncTurns = Rand(91 / Math.Sqrt(DifficultySetting), div: 4, cap: .91);
+            EnemyResearchAdjust = Rand(1.0 / 26, div: 2, cap: .39); 
 
-            DifficultyEnergyPow = Rand(1 / .91, div: 4, cap: .78);
+            DifficultyEnergyPow = Rand(.91, div: 4, cap: .78);
             DifficultyResearchPow = Rand(3.9 / Math.E, div: 5, cap: .91);
             DifficultyAIPow = Rand(.91);
             AgressionTurns = Rand(26, div: 2, cap: .65);
 
-            SpawnEnergyDiv = Rand(169 * 169, div: 3, cap: .65);
+            SpawnEnergyDiv = Rand(169 * 169, div: 3, cap: .65); //6500?
             SpawnTurnAdd = Rand(13);
-            SpawnTurnDiv = Rand(21, div: 2, cap: .52);
+            SpawnTurnDiv = Rand(21, div: 2, cap: .52); //lower?  
             SpawnNeg = Rand(.26);
 
             PortalSpawnTime = Rand(39, div: 3);
@@ -187,9 +190,6 @@ namespace ClassLibrary1
             MoveMaxCost = RandCap(10, cap: MoveLimitCost);
             MoveIncCost = RandCap(25, cap: MoveMaxCost);
 
-            CoreEnergy = 550;
-            CoreMass = 250;
-            CoreResearch = 20;
             CoreEnergyLow = Rand(260, div: 3, cap: .65);
             CoreEnergyMid = Rand(91, div: 3, cap: .65);
             CoreEnergyHigh = CoreEnergy - CoreEnergyMid - CoreEnergyLow; //199
@@ -252,7 +252,7 @@ namespace ClassLibrary1
             MissileAttImmobileMult = Rand((1 / Math.Sqrt(5)), div: 4, cap: .78);
             MissileAttMaxMult = RandCap(Math.Sqrt(2), div: 4, cap: 1);
 
-            GeneratorConstValue = Rand(Math.Sqrt((MassPerResearchConversion * EnergyMassRatio) * (MassForScrapResearch / (double)BurnMassPerEnergy))
+            GeneratorConstValue = Rand(Math.Sqrt((EnergyPerResearchConversion) * (MassForScrapResearch / (double)BurnMassPerEnergy))
                 * GeneratorResearchUpk, div: 4, cap: .91);
         }
 
