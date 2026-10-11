@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.Serialization;
-using static ClassLibrary1.Pieces.Behavior.Combat.CombatTypes;
 using Tile = ClassLibrary1.Map.Map.Tile;
 
 namespace ClassLibrary1.Pieces.Players
@@ -118,41 +117,11 @@ namespace ClassLibrary1.Pieces.Players
                 this.Blueprint = MechBlueprint.Combine(Game, this.Blueprint, other.Blueprint, level, refund);
                 Game.Player.Research.Combined(this.Blueprint);
 
-                IKillable killable = GetBehavior<IKillable>();
-                IAttacker attacker = GetBehavior<IAttacker>();
-                IMovable movable = GetBehavior<IMovable>();
-
-                List<int> curDef = new(Blueprint.Killable.Count);
-                IKillable killable2 = other.GetBehavior<IKillable>();
-                var allDefs = killable.Protection.Concat(killable2.Protection);
-                for (int a = 0; a < Blueprint.Killable.Count; a++)
-                {
-                    var k = Blueprint.Killable[a];
-                    DefenseType type = k.Type;
-                    double avg;
-                    if (type == DefenseType.Hits)
-                        avg = Consts.StatValue(k.Defense) * ((Consts.StatValue(killable.Hits.DefenseCur) + Consts.StatValue(killable2.Hits.DefenseCur))
-                            / (Consts.StatValue(killable.Hits.DefenseMax) + Consts.StatValue(killable2.Hits.DefenseMax)));
-                    else
-                        avg = allDefs.Where(a => a.Type == type).Sum(a => (double?)Consts.StatValue(a.DefenseCur)) ?? 0;
-                    curDef.Add(Game.Rand.Round(Consts.StatValueInverse(avg)));
-                }
-
-                List<int> curAtt = new(Blueprint.Attacker.Count);
-                var allAtts = attacker.Attacks.Concat(other.GetBehavior<IAttacker>().Attacks);
-                for (int b = 0; b < Blueprint.Attacker.Count; b++)
-                {
-                    var a = Blueprint.Attacker[b];
-                    AttackType type = a.Type;
-                    bool ranged = a.Range > Attack.MELEE_RANGE;
-                    double avg = allAtts.Where(a => a.Type == type && ranged == a.Range > Attack.MELEE_RANGE)
-                        .Sum(a => (double?)Consts.StatValue(a.AttackCur)) ?? 0;
-                    curAtt.Add(Game.Rand.Round(Consts.StatValueInverse(avg)));
-                }
-
-                killable.Upgrade(Blueprint.Killable, Blueprint.Resilience, true, curDef);
-                attacker.Upgrade(Blueprint.Attacker, true, curAtt);
-                movable.Upgrade(Blueprint.Movable, true, movable.MoveCur + other.GetBehavior<IMovable>().MoveCur);
+                this.Vision = Blueprint.Vision;
+                Combine(Blueprint,
+                    GetBehavior<IKillable>(), other.GetBehavior<IKillable>(),
+                    GetBehavior<IAttacker>(), other.GetBehavior<IAttacker>(),
+                    GetBehavior<IMovable>(), other.GetBehavior<IMovable>());
 
                 //don't refund resources, since they get incorporated into the new mech
                 other.Die(out _, out _);
@@ -162,6 +131,7 @@ namespace ClassLibrary1.Pieces.Players
             }
             return false;
         }
+
         private static Values GetValues(Game game) => game.Player.GetUpgradeValues<Values>();
         internal static int CombineLevel(Game game) => GetValues(game).FromLevel;
 

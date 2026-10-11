@@ -15,7 +15,7 @@ namespace ClassLibrary1
 {
     internal static class EnemyMovement
     {
-        internal static void PlayTurn(Game game, double difficulty, double aggression, bool clearPaths, Action<Tile, double> UpdateProgress)
+        internal static void PlayTurn(Game game, double difficulty, double aggression, bool clearPaths, double combineCost, Action<Tile, double> UpdateProgress)
         {
             Debug.WriteLine($"EnemyMovement.PlayTurn, difficulty: {(float)difficulty}, aggression: {(float)aggression}");
 
@@ -36,11 +36,12 @@ namespace ClassLibrary1
             UpdateProgress(null, progress);
             HashSet<EnemyPiece> moved = [];
             foreach (var piece in Game.Rand.Iterate(game.Enemy.Pieces.Cast<EnemyPiece>()).OrderBy(p => p is Hive ? 1 : 2))
-            {
-                progress += Time(piece) / totalTime;
-                allTargets = PlayTurn(piece, difficulty, aggression, clearPaths, moved, playerAttacks, allTargets, avgHp, avgWeight);
-                UpdateProgress(piece.Tile.Visible ? piece.Tile : null, Math.Min(progress, 1));
-            }
+                if (piece != null && piece.GetBehavior<IKillable>()?.Dead != true)
+                {
+                    progress += Time(piece) / totalTime;
+                    allTargets = PlayTurn(piece, difficulty, aggression, clearPaths, combineCost, moved, playerAttacks, allTargets, avgHp, avgWeight);
+                    UpdateProgress(piece.Tile?.Visible == true ? piece.Tile : null, Math.Min(progress, 1));
+                }
             double Time(Piece enemy) => offset + (enemy.HasBehavior(out IMovable movable) ? movable.MoveCur * movable.MoveCur : 0);
         }
         internal static Dictionary<Tile, double> GetPlayerAttacks(Game game)
@@ -62,14 +63,17 @@ namespace ClassLibrary1
         private static Dictionary<IKillable, Dictionary<IKillable, int>> GetAllTargets(Game game) =>
             game.Player.PiecesOfType<IKillable>().ToDictionary(k => k, k => Attack.GetDefenders(game.Enemy, k.Piece));
 
-        private static Dictionary<IKillable, Dictionary<IKillable, int>> PlayTurn(EnemyPiece piece, double difficulty, double aggression, bool clearPaths, HashSet<EnemyPiece> moved,
-            Dictionary<Tile, double> playerAttacks, Dictionary<IKillable, Dictionary<IKillable, int>> allTargets, double avgHp, double avgWeight)
+        private static Dictionary<IKillable, Dictionary<IKillable, int>> PlayTurn(EnemyPiece piece,
+            double difficulty, double aggression, bool clearPaths, double combineCost,
+            HashSet<EnemyPiece> moved, Dictionary<Tile, double> playerAttacks, Dictionary<IKillable, Dictionary<IKillable, int>> allTargets,
+            double avgHp, double avgWeight)
         {
             //if (piece.ToString() == "Alien 28")
             //    ;
 
             Game game = piece.Game;
             Consts consts = game.Consts;
+            Alien alien = piece as Alien;
 
             IKillable killPiece = piece.GetBehavior<IKillable>();
             IAttacker attPiece = piece.GetBehavior<IAttacker>();
@@ -229,7 +233,6 @@ namespace ClassLibrary1
                 if (armor != null)
                     repair += armor.GetRegen() / 2.0;
 
-                Alien alien = piece as Alien;
                 double morale = alien?.Morale ?? 1;
 
                 Debug.WriteLine(piece);
@@ -538,9 +541,10 @@ namespace ClassLibrary1
 
             if (moveTo.Piece is Portal portal)
             {
-                var ported = movable?.Port(portal);
-                if (movable != null && (!ported.HasValue || !ported.Value))
-                    ;
+                Alien combine = null;
+                var ported = movable?.Port(portal, out combine);
+                if (ported.HasValue && ported.Value && combine != null)
+                    Combine(combine);
             }
             else if (orig != moveTo)
             {
@@ -641,6 +645,22 @@ namespace ClassLibrary1
                         { }
                     }
                 }
+            }
+
+            if (alien != null && !alien.Tile.Visible)
+            {
+                var adj = alien.Tile.GetAdjacentTiles().Select(t => t.Piece as Alien).Where(a => a != null && a != alien && !a.Tile.Visible);
+                if (adj.Any())
+                    Combine(Game.Rand.SelectValue(adj));
+                else
+                    ;
+            }
+            void Combine(Alien other)
+            {
+                if (game.Enemy.Research.HasType(Research.Type.CombineMechs) && alien.Cost + other.Cost < Game.Rand.DoubleFull(combineCost))
+                    other.Combine(alien); //reversed for portal combine
+                else
+                    ;
             }
 
             return allTargets;

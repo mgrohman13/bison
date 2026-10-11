@@ -51,10 +51,19 @@ namespace ClassLibrary1.Pieces.Players
             var b = blueprints[a];
             int energyCost = b.Energy;
             int massCost = b.Mass;
-            if (this is Turret turret)
-                replaceable &= (turret.Version.Laser != laser || turret.Version.Version < b.Version);
 
-            return Replace(doReplace, ref replaceable, out energy, out mass, energyCost, massCost, f => Turret.NewTurret(f, laser));
+            Func<Foundation, Turret> NewPiece = f => Turret.NewTurret(f, laser);
+            if (this is Turret turret)
+            {
+                replaceable &= (turret.Version.Laser != laser || turret.Version.Version < b.Version);
+                NewPiece = _ =>
+                {
+                    turret.Upgrade(b);
+                    return turret;
+                };
+            }
+
+            return Replace(doReplace, ref replaceable, out energy, out mass, energyCost, massCost, NewPiece);
         }
         public Generator ReplaceGenerator(bool doReplace, out int energy, out int mass, out bool replaceable)
         {
@@ -70,8 +79,20 @@ namespace ClassLibrary1.Pieces.Players
             replaceable &= CanReplace<T>(out var tuple) && Game.Player.Research.HasType(Research.Type.ReplaceBuildings);
             if (replaceable)
             {
-                double mult = Game.Consts.UpgRefundValue / Game.Consts.DisbandValue;
-                DisbandValue(out double e, out double m);
+                Turret turret = this as Turret;
+                bool upg = turret != null && typeof(T) == typeof(Turret);
+
+                double e, m, mult = Game.Consts.UpgRefundValue;
+                if (upg)
+                {
+                    e = turret.Version.Energy;
+                    m = turret.Version.Mass;
+                }
+                else
+                {
+                    DisbandValue(out e, out m);
+                    mult /= Game.Consts.DisbandValue;
+                }
                 e *= mult;
                 m *= mult;
 
@@ -81,9 +102,15 @@ namespace ClassLibrary1.Pieces.Players
 
                 if (doReplace && Game.Player.Spend(energy, mass))
                 {
-                    Die(out Tile tile, out double treasure);
-                    Game.Enemy.AddResources(-treasure);
-                    newPiece = NewPiece(tile.Piece as Foundation);
+                    Tile tile = null;
+                    if (!upg)
+                    {
+                        Die(out tile, out double treasure);
+                        Game.Enemy.BalanceEnergy(-treasure);
+                    }
+                    else
+                        ;
+                    newPiece = NewPiece(tile?.Piece as Foundation);
                 }
             }
             else

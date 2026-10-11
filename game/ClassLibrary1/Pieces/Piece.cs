@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.Serialization;
+using static ClassLibrary1.Pieces.Behavior.Combat.CombatTypes;
 using Tile = ClassLibrary1.Map.Map.Tile;
 
 namespace ClassLibrary1.Pieces
@@ -72,6 +73,40 @@ namespace ClassLibrary1.Pieces
             //    throw new Exception();
         }
 
+        protected static void Combine(MechBlueprint result, IKillable k1, IKillable k2, IAttacker a1, IAttacker a2, IMovable m1, IMovable m2)
+        {
+            List<int> curDef = new(result.Killable.Count);
+            var allDefs = k1.Protection.Concat(k2.Protection);
+            for (int a = 0; a < result.Killable.Count; a++)
+            {
+                var k = result.Killable[a];
+                DefenseType type = k.Type;
+                double avg;
+                if (type == DefenseType.Hits)
+                    avg = Consts.StatValue(k.Defense) * ((Consts.StatValue(k1.Hits.DefenseCur) + Consts.StatValue(k2.Hits.DefenseCur))
+                        / (Consts.StatValue(k1.Hits.DefenseMax) + Consts.StatValue(k2.Hits.DefenseMax)));
+                else
+                    avg = allDefs.Where(a => a.Type == type).Sum(a => (double?)Consts.StatValue(a.DefenseCur)) ?? 0;
+                curDef.Add(Game.Rand.Round(Consts.StatValueInverse(avg)));
+            }
+
+            List<int> curAtt = new(result.Attacker.Count);
+            var allAtts = a1.Attacks.Concat(a2.Attacks);
+            for (int b = 0; b < result.Attacker.Count; b++)
+            {
+                var a = result.Attacker[b];
+                AttackType type = a.Type;
+                bool ranged = a.Range > Attack.MELEE_RANGE;
+                double avg = allAtts.Where(a => a.Type == type && ranged == a.Range > Attack.MELEE_RANGE)
+                    .Sum(a => (double?)Consts.StatValue(a.AttackCur)) ?? 0;
+                curAtt.Add(Game.Rand.Round(Consts.StatValueInverse(avg)));
+            }
+
+            k1.Upgrade(result.Killable, result.Resilience, true, curDef);
+            a1.Upgrade(result.Attacker, true, curAtt);
+            m1.Upgrade(result.Movable, true, m1.MoveCur + m2.MoveCur);
+        }
+
         internal void Die() => ((IBehavior)this).Die();
         double IBehavior.Die()
         {
@@ -109,7 +144,7 @@ namespace ClassLibrary1.Pieces
                 else if (Test(treasure))//canCollect &&
                     Game.CollectResources(tile, Treasure.Rand(treasure, min), out _, out _);
                 else
-                    Game.Enemy.AddResources(-treasure);
+                    Game.Enemy.BalanceEnergy(-treasure);
             }
 
             return 0;

@@ -72,8 +72,9 @@ namespace ClassLibrary1.Map
             _pieces = [];
             _explored = [];
 
-            _resourcePool = new() { { ResourceType.Foundation, 1 },
-                { ResourceType.Biomass, 3 }, { ResourceType.Artifact, 3 }, { ResourceType.Metal, 6 }, };
+            static int Start(double avg) => Game.Rand.GaussianOEInt(avg, .21, .13, Game.Rand.Bool() ? 1 : 0);
+            _resourcePool = new() { { ResourceType.Foundation, Start(1.13) },
+                { ResourceType.Biomass, Start(Math.PI) }, { ResourceType.Artifact, Start(5.2) }, { ResourceType.Metal, Start(7) }, };
 
             int numPaths = Game.Rand.GaussianOEInt(Math.PI, game.Consts.PathDev / 2.0, .039, 2);
             double separation = game.Consts.PathMinSeparation;
@@ -626,10 +627,10 @@ namespace ClassLibrary1.Map
                 // TODO: Consts
                 if (_resourcePool.Values.Any(v => v <= 0))
                 {
-                    _resourcePool[ResourceType.Artifact] += 2;
-                    _resourcePool[ResourceType.Foundation] += 4;
-                    _resourcePool[ResourceType.Biomass] += 5;
-                    _resourcePool[ResourceType.Metal] += 6;
+                    _resourcePool[ResourceType.Artifact] += Game.Rand.Round(Game.Consts.PoolArtifact);
+                    _resourcePool[ResourceType.Foundation] += Game.Rand.Round(Game.Consts.PoolFoundation);
+                    _resourcePool[ResourceType.Biomass] += Game.Rand.Round(Game.Consts.PoolBiomass);
+                    _resourcePool[ResourceType.Metal] += Game.Rand.Round(Game.Consts.PoolMetal);
                 }
 
                 islandMult = .78 + (island ? islandMult : 0);

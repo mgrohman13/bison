@@ -1,37 +1,96 @@
-
 NEW		
-		turrets
-			inc overall cost
-			inc early def, att
-			reduce range
-			kinetic always melee
-				buff melee?
-				laser chance of weaker?
 	
-		research victory?
-			missile?
+		end game map reveal gen trasures?
+	
+		enforce blueprint > for researched turret upg type
+	
+		repath on q/e
+		energy/mass share turn start rounding?
+	
+		show turret upg on research?
+		aliens better defend hive when its dying 
+			new spawns appear adjacent?
+	
+		center unit after move
+			iff offscreen
+		buff hives again? slightly?
+	
+		combine limit max move, vision
+			consolidate?
+				ugh, blueprint code....
+	
+		explore research addewd temporarily to income
+			also treasure?
+				use same on map indicator as explore research
+
+		dont allow building negative final result generator
+
+		replace factory with missiles
+
+		resources/treasure different icon
 		
+		move unit needs to unsleep/unspace
+		portal combine logic consider alien cost to store last
+		portal combine
+			some mechanism to select any close alien, not just last one
+		auto trade calc burn+scrap properly
+		late turret att still op??
+		inc turret laser/kinetic att ratio?
+
+		sclae up spawnstrmult over time?
+			or take into account morale/states?
+			
+		did resource dist buff overdo it?
+			also incs enemy explotre energy though
+
+		research costs more expensive
+			randomize progression?
+			fix scaling with turns/income
+		reduce artifact pool??
+
+		randomize biomass research and artifact metal per resource
+			cost??
+
+		bake starting att/armor into unit initial costs?
+			or subtract for energy/shields????
+		upg lose armor/shield payout
+
+		reload still proabbly underpriced
+		range/melee differenc with move too 
+
+		higher min move? or reduced probably of decs when > max cost?
+		remove mins from efficiency dmgd value calcs???
+			move
+			range tho??
+		include from type in replace flag 
+		show exploration research
+		take into account max def in def chance?
+		sustain consts check pool/values
+		rename auto repair self repair?
+
+		add a min/const resource value for mass/energy??
+		scale min/max costs with cost mult, MechCostPow?
+
+		excrator scale vision with cost?
+			hm, but decs over time
+
+		inc early mech research costs?
+			have a generally higher global min research?
+
+		research victory?
+			missile?		
 		alien combine
-			no advantage, strict equal value conversion
-			when hidden
-				when jumping into wormhole?
-		generate stronger aliens when more energy?
-	
-		more, weaker artifacts?
-			randomize ratios
-	
-		inc EnemyResearchAdjust?
-		reduce chance to defend with defense for higher values by some power?
-		reduce enemy income balance factor 
+			pay some energy to make a proper better combine??
+				is there a reason to? combine alg expecting better result?
+		generate stronger aliens when more energy?		
 		lose some small stockpiled resources pct?
 			but balance with enemy energy?
-		include amt of energy in enemy research conversion?
-			and make spawns somehwat depenedent on relative strength?
+		inc some consts randomness (lower div)?
+			e.g. EnemyResearchAdjust
+			
 		constructor def upgs suck later
 			drone tho?
 				def upg increases turns??
-		inc some consts randomness (lower div)?
-			e.g. EnemyResearchAdjust
 		cost-balance new armor full amt?
 			upg
 			new mech -maybe not?

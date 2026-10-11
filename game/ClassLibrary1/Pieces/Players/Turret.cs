@@ -20,11 +20,11 @@ namespace ClassLibrary1.Pieces.Players
         //private readonly double _shieldMult, _armorMult, _rounding;
         //private readonly double[] _attMult = new double[MAX_ATTACKS];
 
-        public readonly Blueprint Version;
-        //{
-        //    get;
-        //    private set;
-        //}
+        public Blueprint Version
+        {
+            get;
+            private set;
+        }
 
         private Turret(Tile tile, bool laser)
             : base(tile, GetBlueprint(laser, GetValues(tile.Map.Game)).Vision)
@@ -103,18 +103,18 @@ namespace ClassLibrary1.Pieces.Players
             rounding = new(GetValues(Game).Rounding, 0);
             return (typeof(T) == typeof(Turret) || typeof(T) == typeof(Generator));
         }
+        internal void Upgrade(Blueprint upgradeTo)
+        {
+            this.Vision = upgradeTo.Vision;
+            GetBehavior<IKillable>().Upgrade(upgradeTo.Killable, upgradeTo.Resilience, true);
+            GetBehavior<IAttacker>().Upgrade(upgradeTo.Attacker, true);
+            this.Version = upgradeTo;
+        }
 
         internal override void OnResearch(Research.Type type)
         {
             Unlock();
         }
-        //private void Upgrade()
-        //{
-        //    Values values = GetValues(Game);
-        //    GetBehavior<IKillable>().Upgrade(values.GetKillable(Game.Player.Research, _shieldMult, _armorMult, _rounding), Values.Resilience);
-        //    GetBehavior<IAttacker>().Upgrade(values.GetAttacks(Game.Player.Research, _attMult, _rounding));           
-        //    this.Vision = values.Vision;
-        //}
         private void Unlock()
         {
             Research research = Game.Player.Research;
@@ -181,7 +181,7 @@ namespace ClassLibrary1.Pieces.Players
                 UpgradeTurretAttack(game, 1);
             }
             private void SetCost(Consts consts, ref double energy, ref double mass)
-            { 
+            {
                 double r = energy / mass;
                 SetCost(consts, r, r, out energy, out mass);
             }
@@ -210,7 +210,7 @@ namespace ClassLibrary1.Pieces.Players
                     double massCost = laser ? this.massLaser : this.mass;
                     byte version = (laser ? Laser : Turret)?.Version ?? 0;
 
-                    double vision = Rand(this.vision, .13, 1);
+                    double vision = Rand(this.vision, .21, 1);
                     if (type != Research.Type.TurretRange && prev != null)
                         vision = Game.Rand.Range(vision, prev.Vision);
 
@@ -263,39 +263,42 @@ namespace ClassLibrary1.Pieces.Players
                     att = Game.Rand.RangeInt(att, prev.Attacker[0].Attack);
 
                 double range = this.range * (laser ? this.rangeLaser : 1);
-                range = Rand(range, .21, Attack.MIN_RANGED);
+                range = Rand(range, .13, Attack.MIN_RANGED);
                 if (research != Research.Type.TurretRange && prev != null)
                     range = Game.Rand.Range(range, prev.Attacker[0].Range);
 
-                int reload, max;
-                reload = Reload(type, att, out max);
+                int reload = Reload(type, att, out int max);
+                if (laser)
+                    reload += Game.Rand.Next(3);
                 if (research != Research.Type.TurretAttack && prev != null)
                     reload = Game.Rand.RangeInt(reload, prev.Attacker[0].Reload);
                 reload = Math.Min(Math.Max(reload, 1), max);
 
                 List<IAttacker.Values> attacks = [new(type, att, range, reload)];
-                if (Game.Rand.Bool())
+
+                if (!laser || Game.Rand.Bool())
                 {
                     type = CombatTypes.AttackType.Kinetic;
-                    double m = laser ? .39 : .52;
-                    int melee = RandInt(1 + m * a * Math.Sqrt(a / (double)att));
+                    double m = laser ? .5 : .78;
+                    int melee = RandInt(Math.Pow(1 + m * a * Math.Sqrt(a / (double)att), .91));
                     int mr = Reload(type, melee, out _);
                     attacks.Add(new(type, melee, Attack.MELEE_RANGE, mr));
                 }
-                return attacks;
 
                 int Reload(CombatTypes.AttackType type, int att, out int max)
                 {
                     double r = (1 + game.CombatTypes.ReloadAvg(type, att)) / 2.0;
                     max = att == 1 ? att : att - 1;
                     int min = (int)Math.Ceiling(Math.Max(2 * r - max, 1));
-                    return r > min ? Game.Rand.GaussianCappedInt(r, .169, min) : min;
+                    return r > min ? Game.Rand.GaussianCappedInt(r, .13, min) : min;
                 }
+
+                return attacks;
             }
             private static double Rand(double avg, double dev = .169, double min = .5) =>
                 Game.Rand.GaussianOE(avg, dev, dev / Math.E, min);
             private static int RandInt(double a) =>
-                Game.Rand.GaussianOEInt(a, .26, .13, 1);
+                Game.Rand.GaussianOEInt(a, .21, .091, 1);
 
             public void Upgrade(Game game, Research.Type type, double researchMult)
             {
@@ -380,7 +383,7 @@ namespace ClassLibrary1.Pieces.Players
                 IReadOnlyList<IKillable.Values> killable, IReadOnlyList<IAttacker.Values> attacker)
                     : this(laser, version, researchLevel, vision, resilience, killable, attacker)
             {
-                MechBlueprint.CalcCost(game, Research.GetResearchMult(game.Consts, researchLevel), vision,
+                MechBlueprint.CalcCost(game, Research.GetResearchMult(game.Consts, researchLevel), vision / Math.PI,
                     killable, resilience, attacker, null, out double energy, out double mass);
 
                 //actual energy/mass ratio is the geomean of the preset turret target ratio and the blueprint ratio

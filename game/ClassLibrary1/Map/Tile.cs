@@ -181,8 +181,7 @@ namespace ClassLibrary1.Map
                     List<Point> enumerable = [.. GetPointsInRange(from, vision).Where(p => p != from)];
                     List<Point> blocks = [.. enumerable.Where(NullTile).OrderBy(Dist)];
                     List<Point> heights = [.. enumerable.Where(Visible).Where(p => GetHeight(p) >= height)
-                        .OrderByDescending(GetHeight).OrderBy(Dist)];
-
+                        .OrderBy(Dist).ThenByDescending(GetHeight)];
 
                     ////can make this check smarter based on how alt alg is implemented
                     //if (blocks.Count + heights.Count > vision)
@@ -193,7 +192,6 @@ namespace ClassLibrary1.Map
                     //    //instead, could change both algorithms to do something similar to GetLinePoints but different
                     //    //GetLinePoints is not ideal anyways because it wont show inset corners
                     //}
-
 
                     foreach (Point to in Game.Rand.Iterate(enumerable))
                         if (!map.Visible(to))
@@ -285,7 +283,7 @@ namespace ClassLibrary1.Map
             internal static IEnumerable<Tuple<Point, double>> GetAttacks(IAttacker attacker, bool visibleOnly)
             {
                 Piece piece = attacker?.Piece;
-                if (piece != null && !(piece.GetBehavior<IKillable>()?.Dead ?? false))
+                if (piece != null && piece.GetBehavior<IKillable>()?.Dead != true)
                 {
                     Tile start = piece.Tile;
                     IEnumerable<Attack> attacks = attacker.Attacks;

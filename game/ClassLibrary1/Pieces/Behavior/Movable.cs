@@ -101,7 +101,7 @@ namespace ClassLibrary1.Pieces.Behavior
                         //pay the enemy for any "free" scouting 
                         double extra = from.MoveDistTo(point) - from.MoveDistTo(to);
                         if (extra > 0)
-                            Piece.Game.Enemy.AddResources(extra * Piece.Game.Consts.EnergyPerMove);
+                            Piece.Game.Enemy.BalanceEnergy(extra * Piece.Game.Consts.EnergyPerMove);
                         break;
                     }
                 }
@@ -130,7 +130,7 @@ namespace ClassLibrary1.Pieces.Behavior
             Piece.Tile != to && CanMove && to != null && to.Piece == null && ((IMovable)this).DistTo(to) <= MoveCur;
         public bool CanMove => !(_moved && Piece.HasBehavior(out IAttacker attacker) && attacker.RestrictMove);
 
-        bool IMovable.Port(Portal portal)
+        bool IMovable.Port(Portal portal, out Alien combine)
         {
             if (portal.CanPort(this, out Portal exit, out double dist))
             {
@@ -140,9 +140,10 @@ namespace ClassLibrary1.Pieces.Behavior
                     attacker.Attacked = true;
                 // Piece.DrainMove();
 
-                Piece.SetTile(exit.GetOutTile());
+                Piece.SetTile(exit.GetOutTile(this, out combine));
                 return true;
             }
+            combine = null;
             return false;
         }
 

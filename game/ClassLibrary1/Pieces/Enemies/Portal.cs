@@ -21,6 +21,8 @@ namespace ClassLibrary1.Pieces.Enemies
         private readonly PieceSpawn spawn;
         //private readonly IAttacker attacker;
 
+        private Alien _lastPorted;
+
         private readonly bool _exit;
         private int _decay;
         private double _range, _collect;
@@ -159,8 +161,16 @@ namespace ClassLibrary1.Pieces.Enemies
             }
             return exit != null;
         }
-        internal Tile GetOutTile()
+        internal Tile GetOutTile() => GetOutTile(null, out _);
+        internal Tile GetOutTile(IMovable movable, out Alien combine)
         {
+            combine = null;
+            if (_lastPorted != null && !_lastPorted.Dead
+                    && _lastPorted.Tile.GetDistance(this.Tile) < Game.Rand.DoubleFull(_range + Math.Abs(Game.Rand.Gaussian(_range))))
+                combine = _lastPorted;
+            if (movable?.Piece is Alien alien && Game.Rand.Bool())
+                _lastPorted = alien;
+
             if (Exit)
                 return Game.Map.RandTile(Tile.LocationD, _range);
             return null;

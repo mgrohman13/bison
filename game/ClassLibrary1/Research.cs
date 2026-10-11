@@ -314,7 +314,7 @@ namespace ClassLibrary1
             double mult = (1 - Math.Pow(previous / (double)_researchLast, _researchLast / Game.Consts.ResearchFactor));
             if (IsUpgradeOnly(_researching, previous))
                 mult *= .65;
-            double padding = Consts.CoreResearch * .91;
+            double padding = Consts.CoreResearch * 2.1;
             //TODO: compare with enemy research factor growth 
             mult *= ((_researchLast + _progress.Values.Sum() + padding) / (1.0 + Game.Turn) + padding) / (39 + Game.Turn / 3.9 + padding);
             nextAvg = GetNext(_nextAvg) * mult;

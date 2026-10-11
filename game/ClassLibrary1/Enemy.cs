@@ -5,7 +5,6 @@ using ClassLibrary1.Pieces.Enemies;
 using ClassLibrary1.Pieces.Players;
 using ClassLibrary1.Pieces.Terrain;
 using MattUtil;
-using Microsoft.VisualBasic;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -31,7 +30,7 @@ namespace ClassLibrary1
 
         public IEnumerable<Tuple<Tile, Tile>> LastAttacks => PiecesOfType<EnemyPiece>().SelectMany(a => a.LastAttacks);
         public IEnumerable<Tuple<Tile, Tile>> LastMoves => PiecesOfType<EnemyPiece>().Where(a => a.LastMove != null).Select(a => Tuple.Create(a.Tile, a.LastMove));
-       
+
         internal Enemy(Game game)
             : base(game, Game.Rand.Round(game.Consts.EnemyStartEnergy), 0)
         {
@@ -52,11 +51,12 @@ namespace ClassLibrary1
             PayDebt();
 
             bool portal = false;
-            if (this._research.TypeVailable(EnemyResearch.PortalType))
+            if (this._research.HasType(EnemyResearch.PortalType))
                 portal = BuildPortals();
 
             double difficulty = GetDifficulty();
-            EnemyMovement.PlayTurn(Game, Math.Pow(difficulty, Game.Consts.DifficultyAIPow), _aggression, portal, UpdateProgress);
+            EnemyMovement.PlayTurn(Game, Math.Pow(difficulty, Game.Consts.DifficultyAIPow), _aggression,
+                portal, GenAlien().EnergyEquivalent(Game.Consts), UpdateProgress);
             DecAggression();
 
             base.EndTurn(out double energyUpk, out double massUpk);
@@ -70,11 +70,20 @@ namespace ClassLibrary1
 
             RandIncome();
 
-            double avg = Energy / Game.Consts.SpawnEnergyDiv
+            double nextCost = NextAlien.EnergyEquivalent(Game.Consts);
+            GetStr(out double pStr, out double eStr);
+            double avg = Energy / Game.Consts.SpawnEnergyDiv + (Game.Consts.SpawnStrMult * pStr - eStr) / nextCost
                 + Math.Sqrt(Game.Turn + Game.Consts.SpawnTurnAdd) / Game.Consts.SpawnTurnDiv - Game.Consts.SpawnNeg;
+            if (avg < 1)
+            {
+                avg = 1 / (2 - avg);
+                avg *= avg;
+                if (Game.Rand.Next(Game.Turn) < 39)
+                    avg *= avg;
+            }
             int spawns = Game.Rand.OEInt(avg);
             Debug.WriteLine($"Turn {Game.Turn}, Energy: {_energy}, Spawns: {spawns} ({(float)avg})");
-            for (int a = 0; a < spawns && NextAlien.EnergyEquivalent(Game.Consts) + 13 < this.Energy; a++)
+            for (int a = 0; a < spawns && nextCost + 13 < this.Energy; a++)
                 SpawnAlien();
 
             _research.EndTurn(Math.Pow(difficulty, Game.Consts.DifficultyResearchPow));
@@ -87,22 +96,20 @@ namespace ClassLibrary1
         {
             PortalIncome();
 
-            int researchLevel = Game.Rand.Round((_research.GetBlueprintLevel() + Game.Player.Research.GetBlueprintLevel()) / 2.0);
+            GetStr(out double pStr, out double eStr);
 
             Game.Player.GetIncome(out double energyInc, out double massInc, out int researchInc);
             double pInc = EnergyEquivalent(energyInc, massInc, researchInc);
             double pRes = Game.Player.Energy + Game.Player.Mass * Game.Consts.EnergyMassRatio;
-            double pStr = Game.Player.Pieces.Sum(p => p.Strength(researchLevel, false));
 
             double eInc = GetEnergyIncome() + GetPlayerIncMatch(pInc) - GetPayment();
             double eRes = this.Energy + this.Mass * Game.Consts.EnergyMassRatio - _debt;
-            double eStr = this.Pieces.Sum(p => p.Strength(researchLevel, false));
 
             pStr += pRes;
             eStr += eRes;
 
             eInc *= Game.Consts.DifficultySetting;
-            pStr *= Game.Consts.PortalSpawnStrMult;
+            pStr *= Game.Consts.SpawnStrMult;
 
             eStr = Math.Max(0, eStr);
             pStr = Math.Max(0, pStr);
@@ -153,6 +160,12 @@ namespace ClassLibrary1
                         portal |= BuildPortal(false);
                 }
             return portal;
+        }
+        private void GetStr(out double pStr, out double eStr)
+        {
+            int researchLevel = Game.Rand.Round((_research.GetBlueprintLevel() + Game.Player.Research.GetBlueprintLevel()) / 2.0);
+            pStr = Game.Player.Pieces.Sum(p => p.Strength(researchLevel, false));
+            eStr = this.Pieces.Sum(p => p.Strength(researchLevel, false));
         }
 
         private bool BuildPortal(bool exit)
@@ -415,17 +428,7 @@ namespace ClassLibrary1
         private void SpawnAlien() => SpawnAlien(() => Game.Map.GetEnemyTile(Alien.GetPathFindingMovement(NextAlien.Movable)));
         internal double SpawnAlien(Func<Tile> GetTile, double? value = null)
         {
-            void GenAlien()
-            {
-                IResearch research = _research;
-                if (value.HasValue)
-                {
-                    int min = Game.Rand.Round(value.Value / 2.1);
-                    int max = Game.Rand.Round(value.Value * 1.3);
-                    research = new ResearchMinMaxCost(research, min, max);
-                }
-                this._nextAlien = MechBlueprint.Alien(research);
-            }
+            void GenAlien() => this._nextAlien = this.GenAlien(value);
 
             if (value.HasValue)
                 GenAlien();
@@ -444,13 +447,25 @@ namespace ClassLibrary1
 
             double energy = NextAlien.EnergyEquivalent(Game.Consts);
             AddResources(-energy);
-            Alien.NewAlien(tile, path, energy, NextAlien.ResearchLevel, NextAlien.Killable, NextAlien.Resilience, NextAlien.Attacker, NextAlien.Movable);
+            Alien.NewAlien(tile, path, energy, NextAlien.Killable, NextAlien.Resilience, NextAlien.Attacker, NextAlien.Movable);
             value = null;
             GenAlien();
 
             return energy;
         }
+        private MechBlueprint GenAlien(double? value = null)
+        {
+            IResearch research = _research;
+            if (value.HasValue)
+            {
+                int min = Game.Rand.Round(value.Value / 2.1);
+                int max = Game.Rand.Round(value.Value * 1.3);
+                research = new ResearchMinMaxCost(research, min, max);
+            }
+            return MechBlueprint.Alien(research);
+        }
         internal override void AddResources(double energy, double mass = 0) =>
             this._energy += Game.Rand.Round(energy + mass * Game.Consts.EnergyMassRatio);
+        internal void BalanceEnergy(double energy) => AddResources(energy * Game.Consts.EnergyBalanceMult);
     }
 }

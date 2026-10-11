@@ -1083,6 +1083,10 @@ namespace WinFormsApp1
             {
                 income.GetIncome(out double ei, out double mi, out double ri);
                 float inc = (float)Math.Max(ei, Math.Max(mi, ri));
+                if (income is Extractor extractor)
+                    income = extractor.Resource;
+                if (income is Artifact artifact)
+                    inc = (float)ri;
                 return inc.ToString("0").PadLeft(3);
             }
             //foreach (IDisposable d in hitsBrushes.Values)

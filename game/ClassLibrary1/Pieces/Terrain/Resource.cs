@@ -83,7 +83,7 @@ namespace ClassLibrary1.Pieces.Terrain
 
         protected void GetCost(double costMult, double inc, double baseEnergy, double baseMass, out int energy, out int mass)
         {
-            double mult = Math.Sqrt(inc);
+            double mult = Math.Sqrt(inc + 1) - 1;
             mult = Math.Pow((this.Value + mult) / (inc + mult), Game.Consts.ExtractorCostPow);
             mult *= Math.Pow(Sustain, Game.Consts.ExtractorSustainCostPow);
             mult *= Math.Pow(.39 + Resilience * 2, Game.Consts.ExtractorResilienceCostPow);

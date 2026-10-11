@@ -65,6 +65,7 @@ namespace ClassLibrary1.Pieces.Behavior.Combat
 
             double offset = defense.Type == DefenseType.Hits ? .5 : 0;
             double cur = Consts.StatValue(defense.DefenseCur - offset);
+            //chance += 13 * Tile.Height(defense.Piece.Tile) / Terrain.Island.HEIGHT;
             double pct = cur / Consts.StatValue(defense.DefenseMax - offset);
             double mult = 1 + pct;
 
@@ -72,7 +73,8 @@ namespace ClassLibrary1.Pieces.Behavior.Combat
             switch (defense.Type)
             {
                 case DefenseType.Hits:
-                    chance /= 4.0;
+                    chance = Math.Pow(chance, 1 - 1 / 15.0);
+                    chance /= 3.0;
                     chance *= LowMult(cur);
                     break;
                 case DefenseType.Shield:
@@ -88,18 +90,17 @@ namespace ClassLibrary1.Pieces.Behavior.Combat
             }
 
             double piece = defense.Piece.GetBehavior<IKillable>().CurDefenseValue;
-            //chance += 13 * Tile.Height(defense.Piece.Tile) / Terrain.Island.HEIGHT;
             chance *= LowMult(piece);
             static double LowMult(double value)
             {
-                const double cutoff = 52; //9.7102889283310685360406675469372
+                const double cutoff = 50; //9.5124921972503928638486060741613
                 double m = 1;
                 if (value < cutoff)
                     m = (1 + value / cutoff) / 2.0;
                 return m * m;
             }
 
-            return Game.Rand.Round(1 + 13 * chance);
+            return Game.Rand.Round(1 + 10 * chance);
         }
 
         internal static IReadOnlyList<IAttacker.Values> OrderAtt(IEnumerable<IAttacker.Values> attacks) =>

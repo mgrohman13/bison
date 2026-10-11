@@ -35,6 +35,15 @@ namespace WinFormsApp1
 
         static Program()
         {
+            //var items = new[]
+            //{
+            //    new { Primary = 2, Secondary = 1 },
+            //    new { Primary = 1, Secondary = 2 },
+            //    new { Primary = 2, Secondary = 2 },
+            //    new { Primary = 1, Secondary = 1 },
+            //}.OrderBy(x => x.Secondary)
+            // .OrderBy(x => x.Primary);
+
             Application.SetHighDpiMode(HighDpiMode.SystemAware);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);

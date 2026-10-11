@@ -72,8 +72,10 @@ namespace ClassLibrary1
         {
             Type[] Skips = [Type.ConstructorCost, Type.ConstructorDefense, Type.ConstructorMove];
             //in order of liklihood
-            Type[] unlocks = [ Type.MechEnergyWeapons, Type.MechShields, PortalType, Skips[0],
-                Type.MechRange, Type.MechArmor, Skips[1], Type.MechLasers, Type.MechExplosives, Skips[2] ];
+            Type[] unlocks = [Type.MechEnergyWeapons, Type.MechShields,
+                Skips[0], Type.CombineMechs, PortalType,
+                Skips[1], Type.MechRange, Type.MechArmor,
+                Skips[2], Type.MechLasers, Type.MechExplosives];
             int count = unlocks.Length;
             Dictionary<Type, int> chances = unlocks.ToDictionary(t => t, t =>
                 Game.Rand.Round(Math.Pow(1.69, count - Array.IndexOf(unlocks, t))));
@@ -88,8 +90,8 @@ namespace ClassLibrary1
 
                 if (!Skips.Contains(next))
                 {
-                    double avg = (a + 1) * consts.EnemyUnlockTurns / count;
-                    double dev = (1 + count - a) * .39 / (count + 1);
+                    double avg = (a + 1) * consts.EnemyUnlockTurns / (double)count;
+                    double dev = (1 + count - a) * .39 / (count + 1.0);
                     if (avg < 13) throw new Exception();
                     int min = Game.Rand.RangeInt(Game.Rand.RangeInt(1, 13), Game.Rand.RangeInt(13, Game.Rand.Round(avg / Math.PI)));
                     int value = Game.Rand.GaussianOEInt(avg, dev, dev / Math.E, min);
@@ -104,27 +106,37 @@ namespace ClassLibrary1
         {
             if (Game.Rand.Bool())
                 _type = Game.Rand.Bool() ? NoType : Game.Rand.SelectValue(Enum.GetValues<Type>()
-                    .Where(t => Research.IsMech(t) && TypeVailable(t)));
+                    .Where(t => Research.IsMech(t) && HasType(t)));
             _difficulty = difficulty;
 
-            double player = Game.Player.Research.GetBlueprintLevel();
-            player -= Game.Rand.DoubleHalf(Math.Min(player, Game.Consts.ResearchFactor)); //TODO:???
-            double diff = (player - TotResearch) * Game.Consts.EnemyResearchAdjust;
-            diff = Game.Rand.OE(diff);
-            diff += Math.Sign(-_offset) * Game.Rand.DoubleFull(Math.Sqrt(Math.Abs(_offset) * Game.Consts.EnemyResearchAdjust + 1) - 1);
-            if (diff < 0)
-                diff = Game.Rand.DoubleHalf(diff);
-            else if (Game.Rand.DoubleFull(Game.Enemy.Energy) < Game.Rand.DoubleFull(diff * Game.Consts.EnergyPerResearchConversion))
-                diff = 0;
-            else
-                ;
+            double mult = Game.Consts.EnergyPerResearchConversion;
+            double diff = 0;
+            void AddDiff(double value, double pow) => diff += //OEInt
+                Game.Rand.OE(Math.Sign(value) * (Math.Pow(Math.Abs(value) * Game.Consts.EnemyResearchAdjust + 1, pow) - 1));
 
             //buy or sell some research to keep up with the player
-            Game.Enemy.AddResources(-diff * Game.Consts.EnergyPerResearchConversion);
+            AddDiff(Game.Player.Research.GetBlueprintLevel() - TotResearch, .91);
+            //bias for banked energy 
+            AddDiff((Game.Enemy.Energy - Game.Rand.Range(Game.Consts.EnemyStartEnergy, Game.Consts.SpawnEnergyDiv)) / mult, .65);
+            //trend lightly toward 0 offset
+            AddDiff(-_offset, .39);
+
+            //less inclined to sell research in general, or buy when energy is low
+            if (diff < 0)
+                diff = Game.Rand.DoubleHalf(diff);
+            else if (Game.Rand.DoubleFull(Game.Enemy.Energy) < Game.Rand.DoubleFull(diff * mult))
+                diff = 0;
+            ////double OE for extreme randomness
+            //diff = Game.Rand.OE(diff);
+
+            if (TotResearch + diff < 0)
+                diff = Game.Rand.DoubleHalf(-TotResearch);
+
+            Game.Enemy.AddResources(-diff * mult);
             _offset += diff;
         }
 
-        internal bool TypeVailable(Type type) => !_unlockTurns.ContainsKey(type) || _unlockTurns[type] < Game.Turn;
+        internal bool HasType(Type type) => !_unlockTurns.ContainsKey(type) || _unlockTurns[type] < Game.Turn;
         public int GetBlueprintLevel() => Game.Rand.Round(TotResearch);
         public int GetMinCost() => Game.Rand.Round(Math.Pow(TotResearch + 7.8 * Game.Consts.ResearchFactor, 0.65));
         public int GetMaxCost() => Game.Rand.Round(Math.Pow(TotResearch + .39 * Game.Consts.ResearchFactor, 1.04)) + 390;
@@ -181,7 +193,7 @@ namespace ClassLibrary1
             return Math.Pow(start + mult * (_difficulty - 1), pow);
         }
 
-        bool IResearch.HasType(Type type) => TypeVailable(type);
+        bool IResearch.HasType(Type type) => HasType(type);
         public bool MakeType(Type type)
         {
             double start, mult;
@@ -215,7 +227,7 @@ namespace ClassLibrary1
             }
 
             double difficulty = start + mult * (_difficulty - 1);
-            return TypeVailable(type) && Game.Rand.Bool(.78 * Math.Pow(difficulty / (difficulty + 1), 1.3));
+            return HasType(type) && Game.Rand.Bool(.78 * Math.Pow(difficulty / (difficulty + 1), 1.3));
         }
 
         Type IResearch.GetType()

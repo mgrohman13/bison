@@ -232,12 +232,18 @@ namespace WinFormsApp1
                 foundationPiece.ReplaceFactory(false, out energy, out mass, out replaceable);
                 if (replaceable)
                     rows.Add(new(b.GetBehavior<IBuilder.IBuildFactory>(), selected, "Factory", energy, mass, Factory.Resilience, replace: true));
+                bool any = false;
                 foreach (var bp in Turret.GetBlueprints(Program.Game))
                 {
                     foundationPiece.ReplaceTurret(false, bp.Laser, out energy, out mass, out replaceable);
                     if (replaceable)
+                    {
                         rows.Add(new(b.GetBehavior<IBuilder.IBuildTurret>(), bp, energy, mass, replace: true));
+                        any = true;
+                    }
                 }
+                if (any && foundationPiece is Turret turret)
+                    rows.Insert(0, new(turret.Version));
                 foundationPiece.ReplaceGenerator(false, out energy, out mass, out replaceable);
                 if (replaceable)
                     rows.Add(new(b.GetBehavior<IBuilder.IBuildGenerator>(), selected, "Generator", energy, mass, Generator.Resilience, replace: true));
@@ -492,6 +498,8 @@ namespace WinFormsApp1
             {
                 get
                 {
+                    if (Turret != null && Builder == null)
+                        return false;
                     if (IBlueprint != null && !replace)
                         return Program.GetNotify(IBlueprint);
                     return Program.GetNotify(Builder, replace, Laser);
@@ -550,7 +558,9 @@ namespace WinFormsApp1
             public string Build
             {
                 get => Mech != null ? "COMBINE" : Program.Game.Player.Has(Energy, Mass)
-                    && !(Builder is IBuilder.IBuildGenerator && Value.StartsWith('-')) ? "BUILD" : "";
+                    && !(Builder is IBuilder.IBuildGenerator && Value.StartsWith('-'))
+                    && !(Turret != null && Builder == null)
+                    ? "BUILD" : "";
                 set => DataGridView1.Invalidate();
             }
 

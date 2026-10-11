@@ -1,5 +1,6 @@
 ﻿using ClassLibrary1.Pieces.Behavior;
 using ClassLibrary1.Pieces.Behavior.Combat;
+using ClassLibrary1.Pieces.Players;
 using MattUtil;
 using System;
 using System.Collections.Generic;
@@ -20,7 +21,8 @@ namespace ClassLibrary1.Pieces.Enemies
         private readonly IMovable movable;
 
         //private readonly bool _autoRepair;
-        private readonly double _energy, _research;
+        private readonly double _energy;
+        //private readonly int _research;
 
         private double _morale;
         private bool _targeted;
@@ -37,15 +39,16 @@ namespace ClassLibrary1.Pieces.Enemies
         private List<Point> PathToCore { get; set; }
         private List<Point> RetreatPath { get; set; }
 
+        public bool Dead => killable.Dead;
         //private double Morale => _morale;// hide behind research
 
-        private Alien(Tile tile, List<Point> pathToCore, double energy, int research,
+        private Alien(Tile tile, List<Point> pathToCore, double energy, // int research,
             IEnumerable<IKillable.Values> killable, double resilience, IEnumerable<IAttacker.Values> attacks, IMovable.Values movable)
             : base(tile, Game.Rand.Bool() ? AIState.Patrol : AIState.Rush)
         {
             //this._autoRepair = Game.Rand.Bool(.078);//
-            this._energy = energy;
-            this._research = research;
+            //this._energy = energy;
+            //this._research = research;
             this._morale = Game.Rand.Weighted(.91);
             this._targeted = false;
             this.PathToCore = pathToCore;
@@ -58,17 +61,20 @@ namespace ClassLibrary1.Pieces.Enemies
 
             OnDeserialization(this);
         }
-        internal static Alien NewAlien(Tile tile, List<Point> pathToCore, double energy, int research,
+        internal static Alien NewAlien(Tile tile, List<Point> pathToCore, double energy, // int research,
             IEnumerable<IKillable.Values> killable, double resilience, IEnumerable<IAttacker.Values> attacks, IMovable.Values movable)
         {
-            Alien obj = new(tile, pathToCore, energy, research, killable, resilience, attacks, movable);
+            Alien obj = new(tile, pathToCore, energy, // research, 
+                killable, resilience, attacks, movable);
             tile.Map.Game.AddPiece(obj);
             return obj;
         }
 
-        //Math.Sqrt()
-        internal override double Cost => _energy
-            * Research.GetResearchMult(Game.Consts, _research) / Research.GetResearchMult(Game.Consts, Game.Enemy.Research.GetBlueprintLevel());
+        //always calculate cost with the current research, so older aliens get cheaper over time
+        internal override double Cost => GetBlueprint().EnergyEquivalent(Game.Consts);
+        private MechBlueprint GetBlueprint() => new(Game, -1, null, Game.Enemy.Research.GetBlueprintLevel(), 0,
+            killable.AllDefenses.Select(d => new IKillable.Values(d)), killable.Resilience,
+            attacker.Attacks.Select(a => new IAttacker.Values(Game.CombatTypes, a)), new IMovable.Values(movable));
 
         public override void OnDeserialization(object sender)
         {
@@ -304,6 +310,32 @@ namespace ClassLibrary1.Pieces.Enemies
                 morale = Math.Sqrt(morale) - Game.Rand.OE(1 - morale);
             }
             return sign ? morale > check : morale < check;
+        }
+
+        public bool Combine(Alien other)
+        {
+            //TODO: move path?
+            if (other != null)
+            {
+                MechBlueprint bp1 = this.GetBlueprint();
+                MechBlueprint bp2 = other.GetBlueprint();
+
+                var blueprint = MechBlueprint.AlienCombine(Game, bp1, bp2, Game.Enemy.Research.GetBlueprintLevel());
+
+                Combine(blueprint,
+                    GetBehavior<IKillable>(), other.GetBehavior<IKillable>(),
+                    GetBehavior<IAttacker>(), other.GetBehavior<IAttacker>(),
+                    GetBehavior<IMovable>(), other.GetBehavior<IMovable>());
+
+                //this._energy = blueprint.EnergyEquivalent();
+                this._morale = Game.Rand.Range(this._morale, other._morale);
+                this._targeted |= other._targeted;
+
+                other.Die(out _, out _);
+
+                return true;
+            }
+            return false;
         }
 
         internal override void StartTurn()

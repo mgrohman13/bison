@@ -38,7 +38,11 @@ namespace ClassLibrary1.Pieces.Players
         public MechBlueprint CombinesWith(MechBlueprint other) => _combinations.GetValueOrDefault(other);
         public IEnumerable<MechBlueprint> ComboFrom => _comboFrom;
 
-        private MechBlueprint(Game game, int blueprintNum, MechBlueprint upgrade, int research, double vision,
+        internal MechBlueprint(Game game, int blueprintNum, MechBlueprint upgrade, int research, double vision,
+            IEnumerable<IKillable.Values> killable, double resilience, IEnumerable<IAttacker.Values> attacker, IMovable.Values movable)
+                : this(game.Consts, game.CombatTypes, blueprintNum, upgrade, research, vision, killable, resilience, attacker, movable)
+        { }
+        private MechBlueprint(Consts consts, CombatTypes combatTypes, int blueprintNum, MechBlueprint upgrade, int research, double vision,
             IEnumerable<IKillable.Values> killable, double resilience, IEnumerable<IAttacker.Values> attacker, IMovable.Values movable)
         {
             this.BlueprintNum = "";
@@ -57,27 +61,33 @@ namespace ClassLibrary1.Pieces.Players
             this.Attacker = CombatTypes.OrderAtt(attacker);
             this.Movable = movable;
 
-            CalcCost(game, out double energy, out double mass);
-            RoundCosts(game, energy, mass, out this.Energy, out this.Mass);
+            CalcCost(consts, combatTypes, out double energy, out double mass);
+            RoundCosts(consts, combatTypes, energy, mass, out this.Energy, out this.Mass);
         }
 
         internal static void RoundCosts(Game game, double e, double m, out int energy, out int mass)
         {
+            RoundCosts(game.Consts, game.CombatTypes, e, m, out energy, out mass);
+        }
+        private static void RoundCosts(Consts consts, CombatTypes combatTypes, double e, double m, out int energy, out int mass)
+        {
             energy = Game.Rand.Round(e / 10.0) * 10;
-            mass = Game.Rand.Round((m + (e - energy) / game.Consts.EnergyMassRatio) / 5.0) * 5;
+            mass = Game.Rand.Round((m + (e - energy) / consts.EnergyMassRatio) / 5.0) * 5;
         }
 
-        private void CalcCost(Game game, out double energy, out double mass)
+        private void CalcCost(Consts consts, CombatTypes combatTypes, out double energy, out double mass)
         {
-            double researchMult = Research.GetResearchMult(game.Consts, ResearchLevel);
-            CalcCost(game, researchMult, Vision, Killable, Resilience, Attacker, Movable, out energy, out mass);
+            double researchMult = Research.GetResearchMult(consts, ResearchLevel);
+            CalcCost(consts, combatTypes, researchMult, Vision, Killable, Resilience, Attacker, Movable, out energy, out mass);
         }
-        public static void CalcCost(Game game, double researchMult, double vision, IEnumerable<IKillable.Values> killable, double resilience,
+        internal static void CalcCost(Game game, double researchMult, double vision, IEnumerable<IKillable.Values> killable, double resilience,
             IEnumerable<IAttacker.Values> attacker, IMovable.Values? movable, out double energy, out double mass)
         {
-            Consts consts = game.Consts;
-            CombatTypes combatTypes = game.CombatTypes;
-
+            CalcCost(game.Consts, game.CombatTypes, researchMult, vision, killable, resilience, attacker, movable, out energy, out mass);
+        }
+        private static void CalcCost(Consts consts, CombatTypes combatTypes, double researchMult, double vision, IEnumerable<IKillable.Values> killable, double resilience,
+            IEnumerable<IAttacker.Values> attacker, IMovable.Values? movable, out double energy, out double mass)
+        {
             researchMult = Math.Pow(researchMult, 1 / consts.MechCostPow);
             double baseMove = consts.MoveValue(movable);
             double r = Math.Pow(Math.Pow(resilience, Math.Log(3) / Math.Log(2)) * 1.5 + 0.5, consts.CostResiliencePow);
@@ -162,16 +172,21 @@ namespace ClassLibrary1.Pieces.Players
             Game game = research.Game;
             Consts consts = game.Consts;
             int researchLevel = research.GetBlueprintLevel();
+            bool isUpg = research.GetType() == Type.MechUpgrades;
 
             IEnumerable<object> select = blueprints;
-            if (Game.Rand.Bool())
+            if (isUpg || Game.Rand.Bool())
             {
                 var existing = game.Player.PiecesOfType<Mech>().Select(m => m.Blueprint);
-                if (Game.Rand.Bool())
-                    select = select.Concat(existing).Append("");
-                else
+                if (isUpg || Game.Rand.Bool())
                     select = existing;
+                else
+                    select = select.Concat(existing).Append("");
             }
+            if (!select.Any())
+                select = blueprints;
+            if (!isUpg || !select.Any())
+                select = select.Append("");
 
             select = select.Select(o =>
             {
@@ -184,7 +199,7 @@ namespace ClassLibrary1.Pieces.Players
                 return o;
             });
 
-            var doubles = select.Append("").ToLookup(b => b, b =>
+            var doubles = select.ToLookup(b => b, b =>
             {
                 double chance;
                 if (b is MechBlueprint blueprint)
@@ -209,8 +224,6 @@ namespace ClassLibrary1.Pieces.Players
                 mult = max / sum;
             var ints = doubles.ToDictionary(p => p.Key, p => Game.Rand.Round(p.Sum() * mult));
 
-            if (research.GetType() == Type.MechUpgrades)
-                ints[""] = 0;
             MechBlueprint upgrade = Game.Rand.SelectValue(ints) as MechBlueprint;
             if (!research.HasType(Type.MechUpgrades))
                 upgrade = null;
@@ -273,14 +286,18 @@ namespace ClassLibrary1.Pieces.Players
             return new(game, blueprintNum, null, researchLevel, vision, killable, resilience, attacker, movable);
         }
 
-        internal static MechBlueprint Combine(Game game, MechBlueprint bp1, MechBlueprint bp2, int researchLevel, double costMult)
+        internal static MechBlueprint Combine(Game game, MechBlueprint bp1, MechBlueprint bp2, int researchLevel, double costMult) =>
+            Combine(game, bp1, bp2, researchLevel, costMult, game.GetPieceNum(typeof(MechBlueprint)), false);
+        internal static MechBlueprint AlienCombine(Game game, MechBlueprint bp1, MechBlueprint bp2, int researchLevel) =>
+            Combine(game, bp1, bp2, researchLevel, 1, 1, true);
+        internal static MechBlueprint Combine(Game game, MechBlueprint bp1, MechBlueprint bp2, int researchLevel, double costMult, int blueprintNum, bool alien)
         {
+            Consts consts = game.Consts;
+            CombatTypes combatTypes = game.CombatTypes;
+
             MechBlueprint existing = bp1.CombinesWith(bp2);
             if (existing != null)
                 return existing;
-
-            Consts consts = game.Consts;
-            int blueprintNum = game.GetPieceNum(typeof(MechBlueprint));
 
             double Min(double v1, double v2) => (v1 + v2 + Math.Min(v1, v2)) / 3;
             double Max(double v1, double v2) => Math.Sqrt(v1 * v1 + v2 * v2);
@@ -378,7 +395,7 @@ namespace ClassLibrary1.Pieces.Players
                 for (int a = 0; a < countRange; a++)
                     valRange[a] = Game.Rand.Round(Game.Rand.Range(minRange[a], maxRange[a]));
 
-                double vision = Game.Rand.Range(minVision, maxVision);
+                double vision = alien ? 0 : Game.Rand.Range(minVision, maxVision);
                 double resilience = Game.Rand.Range(minResilience, maxResilience);
                 double moveInc = Game.Rand.Range(minMoveInc, maxMoveInc);
                 int moveMax = Math.Max(Game.Rand.Round(Game.Rand.Range(minMoveMax, maxMoveMax)), (int)Math.Ceiling(moveInc) + 1);
@@ -405,7 +422,7 @@ namespace ClassLibrary1.Pieces.Players
                     attacker.Add(new(AttackType.Explosive, valStr[8], valRange[2], Math.Max(1, valReload[5])));
 
                 IMovable.Values movable = new(moveInc, moveMax, moveLimit);
-                MechBlueprint result = new(game, blueprintNum, null, researchLevel, vision,
+                MechBlueprint result = new(consts, combatTypes, blueprintNum, null, researchLevel, vision,
                     Game.Rand.Iterate(killable), resilience, Game.Rand.Iterate(attacker), movable);
                 double cost = result.EnergyEquivalent(consts);
 

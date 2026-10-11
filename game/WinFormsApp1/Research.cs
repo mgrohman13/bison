@@ -37,8 +37,9 @@ namespace WinFormsApp1
             if (Form.ShowDialog() == DialogResult.OK && Form.GetSelected().HasValue)
             {
                 Type selected = Form.GetSelected().Value;
-                if (Program.Game.Player.Research.Available.Contains(selected))
-                    Program.Game.Player.Research.Researching = selected;
+                Research research = Program.Game.Player.Research;
+                if (research.Available.Contains(selected))
+                    research.Researching = selected;
                 Program.ViewedResearch = true;
                 return true;
             }
@@ -47,7 +48,8 @@ namespace WinFormsApp1
 
         public override void Refresh()
         {
-            this.lblTotal.Text = Program.Game.Player.Research.ResearchCur.ToString();
+            Research research = Program.Game.Player.Research;
+            this.lblTotal.Text = research.ResearchCur.ToString();
 
             this.lblUpgInf.Hide();
 
@@ -58,12 +60,12 @@ namespace WinFormsApp1
                 Type selected = s.Value;
 
                 this.lblName.Text = selected.ToString();
-                this.lblLast.Text = Program.Game.Player.Research.GetLast(selected).ToString();
-                this.lblProgress.Text = Program.Game.Player.Research.GetProgress(selected).ToString();
+                this.lblLast.Text = research.GetLast(selected).ToString();
+                this.lblProgress.Text = research.GetProgress(selected).ToString();
 
-                if (Program.Game.Player.Research.Available.Contains(selected))
+                if (research.Available.Contains(selected))
                 {
-                    this.lblCost.Text = Program.Game.Player.Research.GetCost(selected).ToString();
+                    this.lblCost.Text = research.GetCost(selected).ToString();
                     this.lblCost.Show();
                     this.label6.Show();
                 }
@@ -75,7 +77,7 @@ namespace WinFormsApp1
 
                 if (sel.HasValue)
                 {
-                    this.lblUpgInf.Text = Program.Game.Player.Research.GetUpgInfo(sel.Value);
+                    this.lblUpgInf.Text = research.GetUpgInfo(sel.Value);
                     this.lblUpgInf.Show();
                 }
 
@@ -84,10 +86,10 @@ namespace WinFormsApp1
                     unlocks = FilterDone(unlocks);
                 if (unlocks.Any())
                 {
-                    bool done = Program.Game.Player.Research.Done.Contains(selected);
+                    bool done = research.Done.Contains(selected);
                     this.label3.Text = done ? "Unlocked" : "Unlocks";
                     this.label3.Font = new Font(this.label3.Font, done ? FontStyle.Italic : FontStyle.Regular);
-                    this.lbxUnlocks.DataSource = unlocks.ToArray();
+                    this.lbxUnlocks.DataSource = unlocks.OrderBy(t => (int)t).ToArray();
                     this.label3.Show();
                     this.lbxUnlocks.Show();
                     this.cbxAll.Show();
@@ -125,11 +127,14 @@ namespace WinFormsApp1
 
         public void RefreshLB()
         {
-            Type[] available = [.. Program.Game.Player.Research.Available.OrderBy(t => Program.Game.Player.Research.GetCost(t) - Program.Game.Player.Research.GetProgress(t))];
+            Research research = Program.Game.Player.Research;
+            Type[] available = [.. research.Available
+                .OrderBy(t => research.GetCost(t) - research.GetProgress(t))
+                .ThenByDescending(t => (int)t)];
             this.lbxAvailable.DataSource = available;
-            this.lbxDone.DataSource = Program.Game.Player.Research.Done.OrderByDescending(Program.Game.Player.Research.GetLast).ToArray();
+            this.lbxDone.DataSource = research.Done.OrderByDescending(research.GetLast).ToArray();
 
-            this.lbxAvailable.SetSelected(Array.IndexOf(available, Program.Game.Player.Research.Researching), true);
+            this.lbxAvailable.SetSelected(Array.IndexOf(available, research.Researching), true);
 
             this.Refresh();
         }
@@ -182,7 +187,7 @@ namespace WinFormsApp1
                 {
                     this.lvwAlso.Items.Clear();
                     int idx = 0;
-                    foreach (Type type in types)
+                    foreach (Type type in types.OrderBy(t => (int)t))
                     {
                         this.lvwAlso.Items.Add(type.ToString());
                         if (Program.Game.Player.Research.Done.Contains(type))

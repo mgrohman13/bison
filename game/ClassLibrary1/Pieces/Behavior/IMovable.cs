@@ -20,7 +20,7 @@ namespace ClassLibrary1.Pieces.Behavior
         internal void Damage(double dmgPct);
         public bool Move(Tile to);
         internal bool EnemyMove(Tile to);
-        internal bool Port(Portal portal);
+        internal bool Port(Portal portal, out Alien combine);
         public double GetInc();
 
         public bool CanMoveTo(Tile other);
