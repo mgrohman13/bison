@@ -2,6 +2,7 @@
 using ClassLibrary1.Pieces.Enemies;
 using ClassLibrary1.Pieces.Players;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.Serialization;
 using Point = MattUtil.Point;
@@ -53,7 +54,7 @@ namespace ClassLibrary1.Pieces.Behavior
             if (MoveCur > MoveLimit)
             {
                 double costE = (MoveLimit - MoveCur) * Piece.Game.Consts.EnergyPerMove;
-                Piece.Side.AddResources(-costE, 0);
+                Game.AddOrBalancePlayer(Piece.Side, -costE);
                 _moveCur = MoveLimit;
             }
 
@@ -69,8 +70,9 @@ namespace ClassLibrary1.Pieces.Behavior
             _moveCur -= Game.Rand.DoubleHalf(MoveCur * dmgPct);
         }
 
-        bool IMovable.Move(Tile to)
+        bool IMovable.Move(Tile to, out HashSet<Point> researchTiles)
         {
+            researchTiles = [];
             Tile from = Piece.Tile;
             //bool move = Piece.IsPlayer && to != null && to.Piece == null && Piece.Tile != to && CanMove;
 
@@ -83,7 +85,7 @@ namespace ClassLibrary1.Pieces.Behavior
                 {
                     Point point = ps[a];
                     Tile tile = from.Map.GetTile(point);
-                    stop |= from.Map.UpdateVision(point, piece.Vision);
+                    stop |= from.Map.UpdateVision(point, piece.Vision, out researchTiles);
                     if (stop && tile != null && tile.Piece == null
                         && Tile.Height(tile) >= Math.Min(Height(0, a), Height(a + 1, ps.Length)))
                     {
@@ -130,7 +132,7 @@ namespace ClassLibrary1.Pieces.Behavior
             Piece.Tile != to && CanMove && to != null && to.Piece == null && ((IMovable)this).DistTo(to) <= MoveCur;
         public bool CanMove => !(_moved && Piece.HasBehavior(out IAttacker attacker) && attacker.RestrictMove);
 
-        bool IMovable.Port(Portal portal, out Alien combine)
+        bool IMovable.Port(Portal portal, out Alien combine, double combineCost)
         {
             if (portal.CanPort(this, out Portal exit, out double dist))
             {
@@ -140,7 +142,12 @@ namespace ClassLibrary1.Pieces.Behavior
                     attacker.Attacked = true;
                 // Piece.DrainMove();
 
-                Piece.SetTile(exit.GetOutTile(this, out combine));
+                Piece.SetTile(exit.GetOutTile());
+                combine = exit.Ported(Piece, combineCost);
+
+                if (Piece is Alien a)
+                    a.RecoverMorale();
+
                 return true;
             }
             combine = null;

@@ -1,7 +1,9 @@
 ﻿using ClassLibrary1.Pieces.Enemies;
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.Serialization;
+using Point = MattUtil.Point;
 using Tile = ClassLibrary1.Map.Map.Tile;
 
 namespace ClassLibrary1.Pieces.Behavior
@@ -18,9 +20,9 @@ namespace ClassLibrary1.Pieces.Behavior
 
         void Upgrade(Values values, bool resetFlags = false, double? cur = null);
         internal void Damage(double dmgPct);
-        public bool Move(Tile to);
+        public bool Move(Tile to, out HashSet<Point> researchTiles);
         internal bool EnemyMove(Tile to);
-        internal bool Port(Portal portal, out Alien combine);
+        internal bool Port(Portal portal, out Alien combine, double combineCost);
         public double GetInc();
 
         public bool CanMoveTo(Tile other);

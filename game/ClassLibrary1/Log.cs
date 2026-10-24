@@ -103,10 +103,7 @@ namespace ClassLibrary1
                 //})
             }
 
-            public int CompareTo(object obj)
-            {
-                return ((LogEntry)obj).LogNum - LogNum;
-            }
+            public int CompareTo(object obj) => ((LogEntry)obj).LogNum.CompareTo(LogNum);
 
             [Serializable]
             [DataContract(IsReference = true)]

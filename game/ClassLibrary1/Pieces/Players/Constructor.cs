@@ -186,7 +186,7 @@ namespace ClassLibrary1.Pieces.Players
 
                 if (hasDef)
                 {
-                    double avg = this.def * Consts.StatValueInverse(Math.Sqrt(Consts.StatValue(this.def) / Consts.StatValue(hits)));
+                    double avg = this.def * Math.Sqrt(Consts.StatValueInverse(Consts.StatValue(this.def) / Consts.StatValue(hits)));
                     int def = MTRandom.Round((defenseType ? 1.13 : 1.69) * avg, rounding);
                     def = Math.Max(def, 1);
                     defenses.Add(new IKillable.Values(defenseType ? DefenseType.Shield : DefenseType.Armor, def));

@@ -8,9 +8,12 @@ namespace ClassLibrary1.Pieces.Terrain
     [DataContract(IsReference = true)]
     public class Artifact : Resource
     {
+        private readonly double _secondary;
         private Artifact(Consts consts, Tile tile, double mult)
             : base(tile, consts.ArtifactResearchInc * mult, consts.ArtifactSustain, true)
         {
+            _secondary = Math.Sqrt(_energyMult * Math.Sqrt(_massMult));
+            _secondary = Game.Rand.GaussianCapped(_secondary, .26);
         }
         internal static Artifact NewArtifact(Tile tile)
         {
@@ -32,7 +35,7 @@ namespace ClassLibrary1.Pieces.Terrain
         protected override void GenerateResources(double value, out double energyInc, out double massInc, out double researchInc)
         {
             energyInc = -value * Game.Consts.ArtifactEnergyUpkMult;
-            massInc = value / Game.Consts.ArtifactMassIncDiv;
+            massInc = value / Game.Consts.ArtifactMassIncDiv * _secondary;
             researchInc = value;
         }
 

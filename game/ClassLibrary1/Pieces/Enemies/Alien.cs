@@ -21,7 +21,7 @@ namespace ClassLibrary1.Pieces.Enemies
         private readonly IMovable movable;
 
         //private readonly bool _autoRepair;
-        private readonly double _energy;
+        //private readonly double _energy;
         //private readonly int _research;
 
         private double _morale;
@@ -104,7 +104,7 @@ namespace ClassLibrary1.Pieces.Enemies
         }
         protected override void OnDeath(EnemyPiece enemyPiece) //?
         {
-            double offset = Game.Enemy.IncomeReference() * 3.9;
+            double offset = Game.Enemy.IncomeReference() * 2.1;
             double cost = enemyPiece.Cost;
 
             offset += this.Cost;
@@ -312,13 +312,15 @@ namespace ClassLibrary1.Pieces.Enemies
             return sign ? morale > check : morale < check;
         }
 
-        public bool Combine(Alien other)
+        internal bool Combine(Alien other)
         {
-            //TODO: move path?
+            //TODO: move path, state?
             if (other != null)
             {
                 MechBlueprint bp1 = this.GetBlueprint();
                 MechBlueprint bp2 = other.GetBlueprint();
+
+                float c1 = (float)this.Cost, c2 = (float)other.Cost;
 
                 var blueprint = MechBlueprint.AlienCombine(Game, bp1, bp2, Game.Enemy.Research.GetBlueprintLevel());
 
@@ -332,6 +334,8 @@ namespace ClassLibrary1.Pieces.Enemies
                 this._targeted |= other._targeted;
 
                 other.Die(out _, out _);
+
+                Debug.WriteLine($"Combined {other} -> {this}: {c2}+{c1}={(float)this.Cost}");
 
                 return true;
             }

@@ -44,7 +44,7 @@ namespace ClassLibrary1.Pieces.Behavior.Combat
             _values = values;
 
             _attackCur = cur ?? CombatTypes.GetStartCur(values.Type, values.Attack);
-            
+
             ResetFlags();
         }
         internal void ResetFlags()
@@ -65,7 +65,7 @@ namespace ClassLibrary1.Pieces.Behavior.Combat
             if (AttackCur > AttackMax)
             {
                 double costE = Consts.StatValueCost(AttackCur, AttackMax, Piece.Game.Consts.EnergyPerAttack);
-                Piece.Side.AddResources(-costE, 0);
+                Game.AddOrBalancePlayer(Piece.Side, -costE);
                 _attackCur = AttackMax;
             }
         }
@@ -137,7 +137,7 @@ namespace ClassLibrary1.Pieces.Behavior.Combat
             bool DoAtt() => Consts.ModAtt(AttackCur, mod) > 0 && !target.Dead;
             if (DoAtt())
             {
-                Piece.Game.Map.UpdateVision(new[] { Piece, target.Piece }.Select(p => p.Tile));
+                Piece.Game.Map.UpdateVision(new[] { Piece, target.Piece }.Select(p => p.Tile), out _);
 
                 target.OnAttacked();
                 int startAttack = AttackCur;
@@ -159,7 +159,7 @@ namespace ClassLibrary1.Pieces.Behavior.Combat
                         else if (activeDefense)
                         {
                             _attackCur--;
-                            if (Game.Rand.Bool())
+                            if (Game.Rand.Bool() && (Type != AttackType.Energy || Game.Rand.Bool()))
                                 rounds--;
                         }
                     }

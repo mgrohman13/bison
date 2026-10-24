@@ -54,7 +54,7 @@ namespace ClassLibrary1.Pieces.Enemies
             double strInc = Math.Pow(1.5, hiveIdx);
             MechBlueprint.CalcCost(game, 3.9 + strInc / 2.1, 0, killable, resilience, attacks, null, out double energy, out double mass);
             double cost = energy + mass * consts.EnergyMassRatio;
-            energy = Game.Rand.Gaussian(consts.EnemyEnergy * (39 + 1.69 * strInc) - cost, .13);
+            energy = Game.Rand.Gaussian(consts.EnemyEnergy * (26 + 1.69 * strInc) - cost, .13);
             Debug.WriteLine($"hiveCost #{hiveIdx + 1}: {cost} ({energy})");
 
             Hive obj = new(tile, spawner, killable, resilience, attacks, cost, energy);
@@ -87,7 +87,7 @@ namespace ClassLibrary1.Pieces.Enemies
 
         private void Attacker_AttackEvent(object sender, Attacker.AttackEventArgs e)
         {
-            Tile.Map.UpdateVision(Tile.Location, Math.Sqrt(SumRange + Attack.MIN_RANGED));
+            Tile.Map.UpdateVision(Tile.Location, Math.Sqrt(SumRange + Attack.MIN_RANGED), out _);
         }
         private void Killable_DamagedEvent(object sender, Killable.DamagedEventArgs e)
         {
@@ -112,8 +112,10 @@ namespace ClassLibrary1.Pieces.Enemies
             t.Map.GenResources(() => t, .39);
 
             treasure = Cost / 1.69;
+            //double treasureFull = treasure / (1 - Game.Consts.EnemyTreasureMatch);
             Game.CollectResources(t, treasure, out _, out _);
-            Side.AddResources(energy + treasure / 1.69);
+            //Treasure.NewTreasure();
+            Side.AddResources(energy + treasure / 1.69);  // treasure / 1
 
             tile = t;
             treasure = 0;
@@ -122,24 +124,28 @@ namespace ClassLibrary1.Pieces.Enemies
         private static List<IKillable.Values> GenKillable(int hiveIdx)
         {
             hiveIdx += Game.Rand.Next(3);
-            IKillable.Values hits = new(DefenseType.Hits, Game.Rand.GaussianOEInt(13 + 1.69 * hiveIdx, .13, .13, 10));
+            IKillable.Values hits = new(DefenseType.Hits, 1 + Gen(16.9 + 1.69 * hiveIdx, 14));
 
             List<IKillable.Values> defenses = [hits];
 
-            double def = 6.5 + .39 * hiveIdx;
+            double def = 9.1 + .39 * hiveIdx;
             bool armor = Game.Rand.Bool();
             if (armor)
             {
-                int shield = GenShield(5.2 + .26 * hiveIdx);
-                def = Consts.StatValueInverse(Math.Max(1, Consts.StatValue(def * 1.69) - Consts.StatValue(shield)));
-                defenses.Add(new(DefenseType.Shield, shield));
-                defenses.Add(new(DefenseType.Armor, Game.Rand.GaussianOEInt(def, .13, .13, Math.Min((int)def, 5))));
+                int shield = 0;
+                if (Game.Rand.Bool())
+                {
+                    shield = Gen(5.2 + .26 * hiveIdx, 4);
+                    defenses.Add(new(DefenseType.Shield, shield));
+                }
+                def = Consts.StatValueInverse(1.3 * Consts.StatValue(def) - Consts.StatValue(Math.Min(def, shield)));
+                defenses.Add(new(DefenseType.Armor, Gen(def, Math.Min((int)def, 9))));
             }
             else
             {
-                defenses.Add(new(DefenseType.Shield, GenShield(def)));
+                defenses.Add(new(DefenseType.Shield, Gen(def, 9)));
             }
-            static int GenShield(double v) => Game.Rand.GaussianOEInt(v, .13, .13, 5);
+            static int Gen(double v, int m) => Game.Rand.GaussianOEInt(v, .13, .13, Game.Rand.RangeInt(1, m));
 
             return defenses;
         }

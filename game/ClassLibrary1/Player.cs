@@ -28,6 +28,8 @@ namespace ClassLibrary1
         new public int Energy => base.Energy;
         new public int Mass => base.Mass;
 
+        private int _tempResearch;//tempEnergy, tempMass,
+
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "IDE0305:Simplify collection initialization", Justification = "Must be serializable")]
         internal Player(Game game)
             : base(game, 0, 1000)
@@ -59,6 +61,10 @@ namespace ClassLibrary1
             while (tile == null);
 
             this._core = Core.NewCore(tile);
+        }
+        internal void StartGame()
+        {
+            this._tempResearch = 0;
         }
 
         private IEnumerable<PlayerPiece> IteratePieces() => Game.Rand.Iterate(Pieces.Cast<PlayerPiece>());
@@ -115,6 +121,8 @@ namespace ClassLibrary1
         public Dictionary<Type, double[]> GetIncomeDetails()
         {
             Dictionary<Type, double[]> details = [];
+            GetIncome(out double e, out double m, out int rInt);
+            double r = rInt;
             foreach (PlayerPiece p in IteratePieces())
             {
                 double energyInc, massInc, researchInc, energyUpk, massUpk, researchUpk;
@@ -147,7 +155,12 @@ namespace ClassLibrary1
                 row[4] += -massUpk;
                 row[5] += researchInc;
                 row[6] += -researchUpk;
+                e -= energyInc - energyUpk;
+                m -= massInc - massUpk;
+                r -= researchInc - researchUpk;
             }
+            details[typeof(string)] = [1, Math.Max(e, 0), Math.Min(e, 0),
+                Math.Max(m, 0), Math.Min(m, 0), Math.Max(r, 0), Math.Min(r, 0)];
             return details;
         }
 
@@ -158,7 +171,7 @@ namespace ClassLibrary1
             energyInc = massInc = researchAvg = 0;
             foreach (PlayerPiece piece in IteratePieces())
                 piece.GetIncome(ref energyInc, ref massInc, ref researchAvg);
-            PostProcess(ref energyInc, researchAvg, out researchInc);
+            PostProcess(ref energyInc, ref massInc, researchAvg, out researchInc, out _, out _);
         }
         internal void GenerateResources(out double energyInc, out double massInc, out double researchInc)
         {
@@ -179,7 +192,9 @@ namespace ClassLibrary1
             GenerateResources(out double energyInc, out double massInc, out double researchAvg);
 
             base.EndTurn(out double energyUpk, out double massUpk);
-            PostProcess(ref energyInc, researchAvg, out int researchInc);
+            PostProcess(ref energyInc, ref massInc, researchAvg, out int researchInc, out double e, out double m);
+            Game.Enemy.AddResources(e, m); //dont use EnergyBalanceMult
+            this._tempResearch = 0;
 
             this._energy = Game.Consts.Income(Energy, energyInc - energyUpk);
             this._mass = Game.Consts.Income(Mass, massInc - massUpk);
@@ -187,14 +202,40 @@ namespace ClassLibrary1
             return this.Research.AddResearch(researchInc);
         }
 
-        private void PostProcess(ref double energyInc, double researchAvg, out int researchInc)
+        private void PostProcess(ref double energyInc, ref double massInc, double researchAvg, out int researchInc, out double e, out double m)
         {
+            if (Game.Turn > 0)
+            {
+                StorageLoss(out e, out m);
+                energyInc += e;
+                massInc += m;
+            }
+            else
+            {
+                e = 0;
+                m = 0;
+            }
+
             if (researchAvg < 0)
             {
                 energyInc += researchAvg * Game.Consts.EnergyPerResearchConversion;
                 researchAvg = 0;
             }
             researchInc = MTRandom.Round(researchAvg + _researchRand * Game.Consts.IncomeDev(researchAvg), _researchRound);
+            researchInc += _tempResearch;
         }
+        private void StorageLoss(out double e, out double m)
+        {
+            //TODO: Game.Consts.StorageLossPow Game.Consts.StorageLossMult
+            const double StorageLossPow = .78;
+            const double StorageLossMult = .13;
+            static double Loss(double amt, double add) => (add - Math.Pow(Math.Max(amt, 0) + 13, StorageLossPow)) * StorageLossMult;
+            e = Loss(Energy, 65);
+            m = Loss(Mass, 125);
+            if (m > 0)
+                m = Math.Sqrt(1 + m) - 1;
+        }
+        internal void AddResearch(int add) =>
+            this._tempResearch += add;
     }
 }

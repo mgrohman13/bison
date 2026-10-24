@@ -606,32 +606,35 @@ namespace WinFormsApp1
 
         internal static bool GetNotify(IBlueprint blueprint)
         {
-            return !data.NotifyOff.Contains(blueprint);
+            return !data.BPNotifyOff.Contains(blueprint.ToString());
         }
         internal static void SetNotify(IBlueprint blueprint, bool value)
         {
             if (value)
-                data.NotifyOff.Remove(blueprint);
+                data.BPNotifyOff.Remove(blueprint.ToString());
             else
-                data.NotifyOff.Add(blueprint);
+                data.BPNotifyOff.Add(blueprint.ToString());
         }
 
-        public static bool GetNotify(IBuilder builder, bool replace = false, bool laser = false)
+        public static bool GetNotify(IBuilder builder, bool replace = false, params bool[] flags)
         {
             bool defaultValue = !replace || builder is not IBuilder.IBuildOutpost;
-            return data.Notify.GetValueOrDefault(GetKey(builder, replace, laser), defaultValue);
+            return data.Notify.GetValueOrDefault(GetKey(builder, replace, flags), defaultValue);
         }
-        public static void SetNotify(IBuilder builder, bool value, params bool[] flags)
+        public static void SetNotify(IBuilder builder, bool value, bool replace, params bool[] flags)
         {
-            data.Notify[GetKey(builder, flags)] = value;
+            data.Notify[GetKey(builder, replace, flags)] = value;
         }
-        private static string GetKey(IBuilder builder, params bool[] flags)
+        private static string GetKey(IBuilder builder, bool replace, params bool[] flags)
         {
             string key = builder.GetType().Name;
+            key += $"^{replace}";
             if (builder is IBuilder.IBuildTurret && builder.Piece is Turret turret)
-                key += $" ^ Turret ^ {turret.Version.Version}.{turret.Version.Laser}";
+                key += $"^^Turret~{turret.Version.Version}.{turret.Version.Laser}";
+            //else if (replace)
+            //    key += $"^^{builder.GetType().Name}";
             if (flags.Length > 0)
-                key += $" ^ {string.Join(" ^ ", flags)}";
+                key += $"^^^{string.Join("~", flags)}";
             return key;
         }
 
@@ -641,9 +644,8 @@ namespace WinFormsApp1
         {
             public readonly HashSet<PlayerPiece> Moved = [], Sleep = [];
 
-            public Dictionary<string, bool> Notify = [];
-            //TODO: string 
-            public readonly HashSet<IBlueprint> NotifyOff = [];
+            public Dictionary<string, bool> Notify = []; 
+            public readonly HashSet<string> BPNotifyOff = [];
 
             public bool AlertResearch = false;
             [NonSerialized]

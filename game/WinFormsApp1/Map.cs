@@ -126,9 +126,9 @@ namespace WinFormsApp1
             get => GetTile(_moused);
             set => SetMouseP(GetPoint(value));
         }
-        private void SetMouseP(Point? p)
+        private void SetMouseP(Point? p, bool force = false)
         {
-            if (!_moused.Equals(p))
+            if (force || !_moused.Equals(p))
             {
                 //bool invalidate = InRange();
                 _moused = p;
@@ -377,7 +377,7 @@ namespace WinFormsApp1
                 foreach (var p in mousePath.Skip(1))
                 {
                     Tile t2 = GetTile(p);
-                    dist += (float)t1.MoveDistTo(t2);
+                    dist += (float)(shift ? t1.GetDistance(t2) : t1.MoveDistTo(t2));
                     t1 = t2;
                 }
                 this.lblMouse.Text = dist.ToString("0.0");
@@ -398,7 +398,7 @@ namespace WinFormsApp1
                 if (SelTile != null)//&& SelTile.Piece != null && SelTile.Piece.HasBehavior(out IMovable movable))// && movable.MoveCur >= 1)
                 {
                     float distance;
-                    if (MouseTile != null)
+                    if (MouseTile != null && !shift)
                         distance = (float)SelTile.MoveDistTo(MouseTile);
                     else
                         distance = (float)SelTile.GetDistance(mousePoint);
@@ -1709,6 +1709,7 @@ namespace WinFormsApp1
                 {
                     shift = true;
                     ClampPath();
+                    SetMouseP(_moused, true);
                 }
                 else if (e.KeyCode == Keys.W)
                     scrollDown = true;
@@ -1739,9 +1740,7 @@ namespace WinFormsApp1
                 if (shift)
                 {
                     shift = false;
-                    var old = MouseTile;
-                    MouseTile = null;
-                    MouseTile = old;
+                    SetMouseP(_moused, true);
                 }
                 if (e.KeyCode == Keys.W)
                     scrollDown = false;
@@ -1875,7 +1874,8 @@ namespace WinFormsApp1
                         {
                             if (dest.Piece is Treasure)
                                 dest = dest.GetVisibleAdjacentTiles().OrderBy(t => SelTile.MoveDistTo(t)).FirstOrDefault(dest);
-                            bool moved = movable.Move(dest);
+                            bool moved = movable.Move(dest, out HashSet<Point> researchTiles);
+                            //TODO: researchTiles (+ on build)
                             if (moved)
                             {
                                 SelTile = movable.Piece.Tile;

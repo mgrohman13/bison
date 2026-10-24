@@ -1,81 +1,84 @@
-NEW		
-	
-		end game map reveal gen trasures?
-	
-		enforce blueprint > for researched turret upg type
-	
-		repath on q/e
+NEW			
+
+		test Generator.PlacementEfficiency
+		
+		reload probably still underpriced
+		range/melee cost difference with move   
+		turret cost
+			vision?
+			inc range cost?		
+
+        //TODO: Consts
+        //TODO: continue balancing 
+		randomize more consts
+			MIN_RANGED
+			map consts 
+
+        //TODO: compare with enemy research factor growth 
+		turret replace variable refund?
+			store version research, use mech upg logic
+		use morale in GetKillWeight
+		UpgradeCombineMechs expected value	 
+		change some constants over time??
+			random walk
+				anything that isnt very visible to the player
+			decrease SpawnStrMult over time?
+				start higher
+		
+		treasure
+			no auto-collect, must click on 
+			stop next to if occupied
+				reconcile move and spent energy
+			prevent move after collect
+			
+		on research new replaceable object, unsleep foundation pieces?		
+		when showing vision range, assume all non visible tiles have height of cur piece, not 0?	
+			will need more advanced solution - know when on edge or not or something
+			current impl awkward when exploring large plateau
+		rename (other) income row to "temporary" or some shit
+			make sure treasure collect is using too
+				or could switch to random tech??
+		turret replace buildform has to att type coulmn 
+
+		move (other) income into core?
+			might be confusing though with pcts
+		(other) income calced based on turn start storage, never changes?
+			based on prev turn end, not this turn start
+			might be better to never inc resources either... 
+		
+		treasure/explore research map indicator 		
 		energy/mass share turn start rounding?
-	
-		show turret upg on research?
-		aliens better defend hive when its dying 
-			new spawns appear adjacent?
-	
-		center unit after move
-			iff offscreen
-		buff hives again? slightly?
-	
+		
+		clean up MechBlueprint code!
+		randomize MechBlueprint consts	
 		combine limit max move, vision
 			consolidate?
-				ugh, blueprint code....
-	
-		explore research addewd temporarily to income
-			also treasure?
-				use same on map indicator as explore research
-
-		dont allow building negative final result generator
-
-		replace factory with missiles
+				ugh, blueprint code....	
+		
+		repath on q/e	
+		show turret upg in build form on research?	
+		center unit after move
+			iff offscreen		
+		move unit needs to unsleep/unspace	
+		auto trade calc burn+scrap properly
 
 		resources/treasure different icon
-		
-		move unit needs to unsleep/unspace
-		portal combine logic consider alien cost to store last
-		portal combine
-			some mechanism to select any close alien, not just last one
-		auto trade calc burn+scrap properly
-		late turret att still op??
-		inc turret laser/kinetic att ratio?
-
-		sclae up spawnstrmult over time?
-			or take into account morale/states?
-			
+						
 		did resource dist buff overdo it?
 			also incs enemy explotre energy though
-
-		research costs more expensive
-			randomize progression?
-			fix scaling with turns/income
-		reduce artifact pool??
-
-		randomize biomass research and artifact metal per resource
-			cost??
-
-		bake starting att/armor into unit initial costs?
-			or subtract for energy/shields????
-		upg lose armor/shield payout
-
-		reload still proabbly underpriced
-		range/melee differenc with move too 
-
-		higher min move? or reduced probably of decs when > max cost?
+ 
 		remove mins from efficiency dmgd value calcs???
 			move
 			range tho??
-		include from type in replace flag 
 		show exploration research
+		
 		take into account max def in def chance?
-		sustain consts check pool/values
 		rename auto repair self repair?
 
 		add a min/const resource value for mass/energy??
-		scale min/max costs with cost mult, MechCostPow?
 
-		excrator scale vision with cost?
+		extractor scale vision with cost?
 			hm, but decs over time
-
-		inc early mech research costs?
-			have a generally higher global min research?
 
 		research victory?
 			missile?		
@@ -83,48 +86,17 @@ NEW
 			pay some energy to make a proper better combine??
 				is there a reason to? combine alg expecting better result?
 		generate stronger aliens when more energy?		
-		lose some small stockpiled resources pct?
-			but balance with enemy energy?
 		inc some consts randomness (lower div)?
 			e.g. EnemyResearchAdjust
-			
-		constructor def upgs suck later
-			drone tho?
-				def upg increases turns??
-		cost-balance new armor full amt?
-			upg
-			new mech -maybe not?
-		give enemy AddResources a multiplier for "balancing"
-			also nee dto rework die system
-		inc morale when aliens go through wormhole?
-		fewer/stronger aliens
-			+mechs?
-			alien combine?
-			global inc to mults?
-		mechs count as IsUpgradeOnly?
-		having to reload turrets on replace is anoying 
-		EnemyResearch EndTurn player -=
+			 
 		name laser turrets differently?
 		always notify on upg turrets- ignore cboxes? 
-		turret ranges absurd?
-		turret cost
-			vision?
-			inc range cost?
-		turret melee weaker?
 		
-		limit extreme move maxes like vision?
-			for perf 
-
 		cant see raw terrain-less range
 			shift?
 
-		make replace key tech?
-		buff core energy too?
 		starting constructor can get worse "upgrde"?
 			if upg value roll is low 
-		outpost more expensive than turret??
-			outpot not priced well without replace
-			buff outpost def? on par with turret?
 
 		alien attempts to attack with 1 att from low ground 
 		outpost/turret show build range on info form?
@@ -134,11 +106,10 @@ NEW
 				what the resilience was after destroyed
 				what the cost was before destroyed 
 			randomize anything else?
+			or just show resource resilience
 			
 		initial path find to core not working sometimes
 
-		redo income reference now that enemy base energy is minimal?
-	
 		replace button show current turret for comparis like mech upg 
 		
 		research new techs
@@ -152,12 +123,10 @@ NEW
 			other buttons? build/upg?  
 		limit builders to 1 build per turn??				
 			block repair (i.e. consider moved)?
+			
         no longer use extended range (move+ranged att) for enemy state calcs
-		hide combine flag when only one left?
 		generate constructor crash crater ring?
 			only if plateau in range??
-		energy weapons less likely to skip rounds on loss??
-			look at regen??? 
 		reason to get incremental research upgs?
 		upg UI use new combo pattern w/ build form
 		change attack dot indicator on mouse over to whole defense group
@@ -190,8 +159,7 @@ NEW
 			dont return blockers? remove distinct?
 		use shift to always move direclty to target?
 		attack indicator still shows when cant move after attacking with 1st attack and cant reach target with 2nd
-		add research randomness bar to income breakdown
-			show deviation for others?
+		show deviation for income randomness somewhere
 		next moves during limitmove after turning corner need to be queued up appropriately
 		"step-back" pathing is still possible due to limited first move
 			need to fix for situation where not moving at all is best
@@ -205,10 +173,8 @@ NEW
 		show earned research on explore move?
 		letters on turret over plateau should not be white
 			any piece really?
-		un-sleep doesnt work?
 		hide unused columns for build extractor/turret/etc only
 		scrolling is laggy when there is a mouse path or in range mouse tile
-		Generator.PlacementEfficiency
 		add a loading bar while building cache?
 			for progress use eval cache count vs vision count 
 		resources per turn - option to split extractors by type, mech by bp
@@ -220,13 +186,10 @@ NEW
 				need more mech upgrades in general though
 			
 		mech type attack combine logic - replace with simple post-process step
-		addtl variables in ai attack weight
 		attack before/after wormhole move?
 			currently allowed, AI probably checking after incorrectly
-		alien income balancing also add research??
 		elevation points performance
 		fist factory repair is misleading 
-		spawn treasure on end game map reveal?
 		you can double end turn!?
 		pause move when see lake only if not already any in vision?
 		speed up game start pathfinding clear terrain somehow
@@ -251,11 +214,6 @@ NEW
 		rethink complete research redo every step??
 
 UP NEXT 	
-		turret bps
-			make energy/mass ratio partially influenced by ratio from mech cost 
-
-		turret upgs
-			make upg instead of replace to have variable refund?
 		make drone/extractor/portal def more consistent  
 			statvalues?  			
 		building resilience  
@@ -267,10 +225,6 @@ UP NEXT
 		merge evaluateCache and heightCache
 			clear on new plateau point add 
 		retreat paths still not working well	
-		randomize more consts
-			MIN_RANGED
-			map consts
-				esource pool
 		attack upg ordering / upgs
 			use type/ranged? some consistent ordwering?
 		check resilience cost 
@@ -285,12 +239,8 @@ UP NEXT
 				use with combine as well
 		replace factory with missiles inside?
 		Keep temp balancing numbers instead of trading opposite with enemy, cashed in at turn start. Fixes upg number offset. Affects income average though?	
-		treasure reasearch goes to random one?
-			or give option to pick first?
-			explore reasearch ignores?
 							
 		combine
-			mech 2nd lowest cap - use some kind of huerestic to discentivize building old mehcs right before?
 			form show all known BPs in addition to adjacent mechs, just without button
 			max cost?
 				chance to inc max cost if max bp cost > calculated max?
@@ -301,8 +251,7 @@ UP NEXT
 					gen new letter? probably better but need a visible distinction for combo-mechs
 						show as upgradeable if less than max??
 							similar but different indicator
-					stringing letters together gets ugly after 3+
-			alien combine??	
+					stringing letters together gets ugly after 3+ 
 
 MUST FIX
 

@@ -72,13 +72,14 @@ namespace ClassLibrary1
 
             double nextCost = NextAlien.EnergyEquivalent(Game.Consts);
             GetStr(out double pStr, out double eStr);
-            double avg = Energy / Game.Consts.SpawnEnergyDiv + (Game.Consts.SpawnStrMult * pStr - eStr) / nextCost
-                + Math.Sqrt(Game.Turn + Game.Consts.SpawnTurnAdd) / Game.Consts.SpawnTurnDiv - Game.Consts.SpawnNeg;
+            static double Sqrt(double v) => Math.Sign(v) * (Math.Sqrt(Math.Abs(v) + 1) - 1);
+            double avg = Energy / Game.Consts.SpawnEnergyDiv + Sqrt((Game.Consts.SpawnStrMult * pStr - eStr) / nextCost)
+                + Sqrt(Game.Turn + Game.Consts.SpawnTurnAdd) / Game.Consts.SpawnTurnDiv - Game.Rand.DoubleFull(Game.Consts.SpawnNeg);
             if (avg < 1)
             {
                 avg = 1 / (2 - avg);
                 avg *= avg;
-                if (Game.Rand.Next(Game.Turn) < 39)
+                if (Game.Rand.Next(Game.Turn) < 65)
                     avg *= avg;
             }
             int spawns = Game.Rand.OEInt(avg);
@@ -87,6 +88,10 @@ namespace ClassLibrary1
                 SpawnAlien();
 
             _research.EndTurn(Math.Pow(difficulty, Game.Consts.DifficultyResearchPow));
+
+            double bank = (_energy - _debt) * EnergyRamp();
+            if (bank > 0)
+                AddResources(Math.Sqrt(bank + 1) - 1);
 
             //we start turn here so the player sees things in the correct state for the enemy's next moves
             base.StartTurn();
@@ -164,8 +169,19 @@ namespace ClassLibrary1
         private void GetStr(out double pStr, out double eStr)
         {
             int researchLevel = Game.Rand.Round((_research.GetBlueprintLevel() + Game.Player.Research.GetBlueprintLevel()) / 2.0);
-            pStr = Game.Player.Pieces.Sum(p => p.Strength(researchLevel, false));
-            eStr = this.Pieces.Sum(p => p.Strength(researchLevel, false));
+            pStr = Game.Player.Pieces.Sum(p => p.Strength(researchLevel, Game.Rand.Bool()));
+            eStr = this.Pieces.Sum(p =>
+            {
+                double m = 1;
+                if (p is Alien alien)
+                {
+                    m = alien.Morale;
+                    if (alien.State == EnemyPiece.AIState.Retreat
+                            || ((alien.State == EnemyPiece.AIState.Heal || alien.State == EnemyPiece.AIState.Patrol) && Game.Rand.Bool()))
+                        m *= Game.Rand.DoubleHalf();
+                }
+                return p.Strength(researchLevel, false) * m;
+            });
         }
 
         private bool BuildPortal(bool exit)
@@ -287,21 +303,19 @@ namespace ClassLibrary1
         }
 
         internal void VictoryPoint() => IncPortals(1.0 / Game.POINTS_TO_WIN);
+        private double GetDifficulty() => (Game.Turn + Game.Consts.DifficultyIncTurns) / Game.Consts.DifficultyIncTurns;
+        private double GetEnergyIncome() => Math.Pow(GetDifficulty(), Game.Consts.DifficultyEnergyPow) * Game.Consts.EnemyEnergy * EnergyRamp();
 
-        private double GetDifficulty() =>
-            (Game.Turn + Game.Consts.DifficultyIncTurns) / Game.Consts.DifficultyIncTurns;
-
-        private double GetEnergyIncome() =>
-            Math.Pow(GetDifficulty(), Game.Consts.DifficultyEnergyPow) * Game.Consts.EnemyEnergy * Math.Min(Game.Turn / Game.Consts.EnemyEnergyRampTurns, 1);
-        private double GetPlayerIncMatch(double playerIncome) =>
-            playerIncome * playerIncome / (playerIncome + Game.Consts.EnemyIncomeMatchFactor);
+        private double GetPlayerIncMatch(double playerIncome) => playerIncome * playerIncome / (playerIncome + Game.Consts.EnemyIncomeMatchFactor);
+        private double EnergyRamp() => Math.Min(Game.Turn / Game.Consts.EnemyEnergyRampTurns, 1);
 
         internal double IncomeReference()
         {
-            double energyInc, massInc, researchInc;
-            energyInc = massInc = researchInc = 0;
-            Game.Player.Core.GenerateResources(ref energyInc, ref massInc, ref researchInc);
-            double energy = GetEnergyIncome() + GetPlayerIncMatch(EnergyEquivalent(energyInc, massInc, researchInc));
+            //double energyInc, massInc, researchInc;
+            //energyInc = massInc = researchInc = 0;
+            //Game.Player.Core.GenerateResources(ref energyInc, ref massInc, ref researchInc);
+            ////energyInc += Consts.CoreEnergy / 2 + Game.Consts.CoreEnergyLow;//constant padding 
+            double energy = GetEnergyIncome() + GetPlayerIncMatch(EnergyEquivalent(Consts.CoreEnergy, Consts.CoreMass, Consts.CoreResearch));
             return energy * Game.Consts.DifficultySetting;
         }
         internal double EnergyEquivalent(double energyInc, double massInc, double researchInc) =>
@@ -383,7 +397,15 @@ namespace ClassLibrary1
             {
                 SpawnAlien(() =>
                 {
-                    Tile tile = Game.Map.RandTile(defTile.LocationD, dev);
+                    Tile tile = null;
+                    bool invalid = true;
+                    while (invalid && Game.Rand.Bool())
+                    {
+                        tile = Game.Rand.SelectValue(defTile.GetAdjacentTiles());
+                        invalid = Map.Map.InvalidStartTile(tile, true);
+                    }
+                    if (invalid)
+                        tile = Game.Map.RandTile(defTile.LocationD, dev);
 
                     while (Alien.GetPathFindingMovement(NextAlien.Movable) < Game.Map.GetMinSpawnMove(tile))
                         this._nextAlien = MechBlueprint.Alien(_research);

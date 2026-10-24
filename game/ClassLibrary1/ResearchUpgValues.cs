@@ -48,7 +48,7 @@ namespace ClassLibrary1
         //internal const double Turret_Range_Pow = ;
         //internal const double Turret_Vision_Pow = ;
 
-        private const double ConstructorDef = 6.50, ConstructorDefAdd = 4.00;
+        private const double ConstructorDef = 7.50, ConstructorDefAdd = 3.00;
         private const double ConstructorRange = 2.75, ConstructorRangeAdd = 3.25;
         public static readonly int ConstructorStartDef = (int)Math.Floor(ConstructorDef + ConstructorDefAdd);
         public const double ConstructorStartRange = ConstructorRange + ConstructorRangeAdd;
@@ -63,19 +63,19 @@ namespace ClassLibrary1
                 { UpgType.AmbientGeneratorCost, new(Type.AmbientGenerator,0.25, true) },
                 //{ UpgType.CombineMechs, new(Type.CombineMechs, 1.20, 0.60) },
                 { UpgType.ConstructorCost, new(Type.Constructor, 0.55, true) },
-                { UpgType.ConstructorDefense, new(Type.Constructor, ConstructorDef, 0.50, add: ConstructorDefAdd) },
+                { UpgType.ConstructorDefense, new(Type.Constructor, ConstructorDef, 0.55, add: ConstructorDefAdd) },
                 { UpgType.ConstructorMove, new(Type.Constructor, Constructor.START_MOVE_INC * Constructor.MOVE_RAMP, 0.25, Constructor.MOVE_RAMP) },
                 { UpgType.ConstructorRange, new(Type.Constructor, ConstructorRange, 0.20,  add: ConstructorRangeAdd) },
                 { UpgType.ConstructorVision, new(Type.Constructor, Constructor.START_VISION - Constructor.VISION_ADD, 0.30, add: Constructor.VISION_ADD) },
                 //{ UpgType.ConstructorRepair, new(1, 0.45) },
                 //{ UpgType.CoreDefense, new(11, 0.65, 11 / 10.0) },
                 { UpgType.CoreArmor, new(Type.CoreArmor, 4.50, 0.70, 2.50) },
-                { UpgType.CoreShields, new(Type.CoreDefense, 5.50, 0.45) },
+                { UpgType.CoreShields, new(Type.CoreDefense, 5.50, 0.45, 1.85, 1.00) },
                 { UpgType.DroneCost, new(Type.RepairDrone, 0.20, true) },
                 { UpgType.DroneDefense, new(Type.RepairDrone, 21.00, 0.40, 1.10) },
                 { UpgType.DroneMove, new(Type.RepairDrone, 2.6, 0.40) },
                 { UpgType.DroneRepair, new(Type.RepairDrone, 1.3, 0.75, add: -0.3) },
-                { UpgType.DroneTurns, new(Type.RepairDrone, 7.8, 0.45) },
+                { UpgType.DroneTurns, new(Type.RepairDrone, 7.8, 0.40) },
                 /*UpgType.ExtractorResilience*/
                 { UpgType.ExtractorCost, new(Type.Mech, 0.10, true) },
                 { UpgType.ExtractorDefense, new(Type.Mech, 16.90, 0.20, 3.90, 3.50) },
@@ -89,16 +89,16 @@ namespace ClassLibrary1
                 { UpgType.MissileAttack, new(Type.Missile, 9.50, 0.80, add: 5.2) },
                 { UpgType.MissileCost, new(Type.Missile, 0.50, true) },
                 { UpgType.MissileRange, new(Type.Missile, MissileSilo.START_RANGE, 0.55) },
-                { UpgType.OutpostAttack, new(Type.Outpost, 3.00, 0.55, 1.95, 2.00) },
-                { UpgType.OutpostCost, new(Type.Outpost, 0.35, true) },
-                { UpgType.OutpostDefense, new(Type.Outpost, 9.10, 0.30, add: 2.40) },
+                { UpgType.OutpostAttack, new(Type.Outpost, 3.00, 0.65, 1.95, 2.00) },
+                { UpgType.OutpostCost, new(Type.Outpost, 0.45, true) },
+                { UpgType.OutpostDefense, new(Type.Outpost, 9.10, 0.30, add: 7.80) },
                 { UpgType.OutpostRepair, new(Type.Outpost, 3.50, 0.25, 1.80) },
                 { UpgType.OutpostVision, new(Type.Outpost, 9.25, 0.40 ) },
-                { UpgType.TurretAttack, new(Type.Turret, 13.00, 0.70, Math.PI, 6.50) },
+                { UpgType.TurretAttack, new(Type.Turret, 13.00, 0.55, Math.PI, 6.50) },
                 { UpgType.TurretCost, new(Type.Turret, 0.30, true) },
-                { UpgType.TurretProtection, new(Type.Turret, 11.00, 0.55, 5.20, 1.69) },
+                { UpgType.TurretProtection, new(Type.Turret, 11.00, 0.50, 5.20, 1.69) },
                 { UpgType.TurretDefense, new(Type.Turret, 8.00, 0.25, add: 11.00) },
-                { UpgType.TurretRange, new(Type.Turret, 9.00, 0.50, 1.75, Attack.MIN_RANGED * 2.1) },
+                { UpgType.TurretRange, new(Type.Turret, 8.50, 0.50, 1.75, Attack.MIN_RANGED * 2.1) },
                 { UpgType.TurretResilience, new(Type.Turret, TurretResilience, true) },
                 { UpgType.TurretVision, new(Type.Turret, 10.50, 0.45, 1.90) },
 

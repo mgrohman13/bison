@@ -25,7 +25,7 @@ namespace ClassLibrary1
         {
             Rand = new MTRandom();
             Rand.StartTick();
-            //TEST_MAP_GEN = Rand.GaussianCappedInt(65 * Math.E * Math.Sqrt(2), .13); //57.33
+            //TEST_MAP_GEN = Rand.GaussianCappedInt(65 * Math.E * Math.Sqrt(2), .13); //249.9
         }
 
         public readonly Consts Consts;
@@ -69,7 +69,7 @@ namespace ClassLibrary1
 
             this._pieceNums = [];
 
-            Point constructor = Game.Rand.SelectValue(new Point[] {
+            Point constructor = Rand.SelectValue(new Point[] {
                 new(-2, -1),
                 new(-2,  1),
                 new(-1, -2),
@@ -93,6 +93,8 @@ namespace ClassLibrary1
             Enemy.NewGame();
 
             Map.CheckStart();
+
+            Player.StartGame();
         }
 
         internal int GetPieceNum(Type type)
@@ -103,15 +105,22 @@ namespace ClassLibrary1
             return num;
         }
 
+        internal static void AddOrBalancePlayer(Side side, double energy, double mass = 0)
+        {
+            if (side.IsEnemy)
+                side.Game.Enemy.AddResources(energy, mass);
+            else
+                side.Game.Enemy.BalanceEnergy(-energy - mass * side.Game.Consts.EnergyMassRatio);
+        }
         internal void CollectResources(Tile tile, double value, out int energy, out int mass)
         {
             double massWeight = Consts.EnergyMassRatio / (1 + Consts.EnergyMassRatio);
             double massMax = value / Consts.EnergyMassRatio;
             double massAvg;
-            if (Game.Rand.Bool())
-                massAvg = Game.Rand.Weighted(massMax, massWeight);
+            if (Rand.Bool())
+                massAvg = Rand.Weighted(massMax, massWeight);
             else
-                massAvg = Game.Rand.Bool(massWeight) ? massMax : 0;
+                massAvg = Rand.Bool(massWeight) ? massMax : 0;
 
             mass = Consts.IncomeRounding(massAvg);
             energy = Consts.IncomeRounding(value - mass * Consts.EnergyMassRatio);
@@ -154,7 +163,11 @@ namespace ClassLibrary1
 
         internal void AddPiece(Piece piece)
         {
-            Map.AddPiece(piece);
+            AddPiece(piece, out _);
+        }
+        internal void AddPiece(Piece piece, out HashSet<Point> researchTiles)
+        {
+            Map.AddPiece(piece, out researchTiles);
 
             if (piece is PlayerPiece playerPiece)
                 Player.AddPiece(playerPiece);

@@ -114,22 +114,24 @@ namespace ClassLibrary1.Pieces
 
             if (Side == null)
             {
-                CollectTreasure();// false);
+                CollectTreasure();
             }
-            else
+            else if (Side is Player && this.DropsTreasure)
             {
-                if (this.DropsTreasure && this is IKillable.IRepairable repairable)
+                if (this is IKillable.IRepairable repairable)
                 {
+                    //TODO: consts, rework??
                     double repairMult = Consts.GetRepairMult(this);
                     double value = repairable.RepairCost / repairMult;
                     value *= (1 - repairMult) / 7.8;
                     treasure += Game.Rand.Weighted(value, 1 / 5.2);
                 }
 
-                if (IsPlayer)
-                    CollectTreasure();// true);
-                else
-                    Side.AddResources(treasure);
+                CollectTreasure();
+            }
+            else
+            {
+                Game.Enemy.BalanceEnergy(-treasure);
             }
 
             void CollectTreasure()//bool canCollect)
@@ -138,13 +140,23 @@ namespace ClassLibrary1.Pieces
                 double min = Game.Rand.Range(1, 13 + offset);
                 bool Test(double value) => value > Game.Rand.GaussianCapped(39 + offset, .52, min);
 
-                double matchMult = 1 / (1 - Game.Consts.EnemyTreasureMatch);
-                if (tile.Piece == null && Test(treasure * matchMult))
-                    Treasure.NewTreasure(tile, treasure * matchMult);
-                else if (Test(treasure))//canCollect &&
-                    Game.CollectResources(tile, Treasure.Rand(treasure, min), out _, out _);
+                var adj = tile.GetAdjacentTiles().Where(t => t.Piece == null);
+                double treasureFull = treasure / (1 - Game.Consts.EnemyTreasureMatch);
+                if (adj.Any() && Test(treasureFull))
+                {
+                    Tile place = Game.Rand.SelectValue(adj, t =>
+                    {
+                        double chance = Math.E - t.GetDistance(tile);
+                        if (t == tile)
+                            chance *= Math.Sqrt(2);
+                        return Game.Rand.Round(chance * chance);
+                    });
+                    Treasure.NewTreasure(place, treasureFull);
+                }
                 else
+                {
                     Game.Enemy.BalanceEnergy(-treasure);
+                }
             }
 
             return 0;
@@ -165,7 +177,7 @@ namespace ClassLibrary1.Pieces
                 Game.Map.RemovePiece(this);
             this._tile = tile;
             if (tile != null)
-                Game.Map.AddPiece(this);
+                Game.Map.AddPiece(this, out _);
         }
 
         void IBehavior.GetUpkeep(ref double energyUpk, ref double massUpk)

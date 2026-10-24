@@ -80,16 +80,27 @@ namespace ClassLibrary1.Pieces.Players
         }
         private void Die(bool resource, out Tile tile, out double treasure)
         {
+            Defense hits = GetBehavior<IKillable>().Hits;
+            double hitMult = Consts.StatValue(hits.DefenseCur) / Consts.StatValue(hits.DefenseMax);
+
             base.Die(out tile, out treasure);
             //TODO: Consts
-            if (resource && VanishStr() > Game.Rand.GaussianOE(13, .26, .13))
+            double str = VanishStr();
+            if (resource && str > Game.Rand.GaussianOE(13, .26, .13))
             {
+                if (hitMult != 0)
+                    throw new Exception();
+
                 Resource.SetTile(tile);
             }
             else
             {
+                double mult = Game.Rand.Range(Game.Consts.DisbandValue, Game.Consts.UpgRefundValue);
+                mult += (1 - mult) * (hitMult + str / (str + 6.5)) / 2.0;
+
                 BaseCost(out int energy, out int mass);
-                treasure += energy + mass * Game.Consts.EnergyMassRatio;
+                double cost = energy + mass * Game.Consts.EnergyMassRatio;
+                treasure += cost * mult;
             }
         }
 

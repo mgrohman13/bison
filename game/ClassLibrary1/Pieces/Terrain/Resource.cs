@@ -12,7 +12,7 @@ namespace ClassLibrary1.Pieces.Terrain
     {
         public readonly double Sustain;
         public readonly double Resilience;
-        private readonly double _energyMult, _massMult, _rounding;
+        protected readonly double _energyMult, _massMult, _rounding;
 
         private double _value;
         public double Value => _value;
@@ -31,20 +31,24 @@ namespace ClassLibrary1.Pieces.Terrain
             if (limit)
                 distMult = Math.Sqrt(distMult);
 
-            double oeDiv = limit ? Math.Sqrt(baseValue) : 1;
+            double extra = 2.1;
+            extra = Math.Sqrt(baseValue + extra * extra) - extra;
+            double oeDiv = limit ? extra : 1;
             baseValue *= distMult;
-            double value = Game.Rand.GaussianOE(baseValue, consts.ResourceDev, consts.ResourceOE / oeDiv, 1.69);
+            double value = Game.Rand.GaussianOE(baseValue, .21, .26 / oeDiv);
+            value += extra;
             if (Game.Rand.GaussianCapped(value, .26) > Game.Rand.GaussianCapped(52, .26))
                 value = Consts.IncomeRounding(value);
             else if (Game.Rand.Bool())
                 value = Game.Rand.Round(value);
             if (Game.Rand.Next(13) == 0)
                 value += Game.Rand.Gaussian();
-            if (value < 1)
-                value = 1;
+            double min = 1 + Game.Rand.DoubleHalf();
+            if (value < min)
+                value = min;
 
             sustainMult *= Math.Pow(baseValue / value, consts.ResourceSustainValuePow);
-            double sustain = Game.Rand.GaussianOE(sustainMult, 2 * consts.ResourceDev, consts.ResourceOE, .05);
+            double sustain = Game.Rand.GaussianOE(sustainMult, .39, .26, .05);
             if (Game.Rand.Bool(.91 * sustain / (sustain + 1)))
             {
                 double mult = Game.Rand.Next(sustain > 1 ? 2 : 3) == 0 ? 10 : 20;

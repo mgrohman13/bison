@@ -68,7 +68,7 @@ namespace ClassLibrary1.Pieces.Enemies
             this.curMove = Tile;
 
             if (showAtt || LastMove != null)
-                Tile.Map.UpdateVision([lastMove, curMove]);
+                Tile.Map.UpdateVision([lastMove, curMove], out _);
         }
 
         internal virtual AIState TurnState(double difficulty, double aggression, bool clearPaths, Dictionary<Tile, double> playerAttacks, HashSet<Tile> moveTiles, HashSet<IKillable> killables,

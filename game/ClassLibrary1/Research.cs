@@ -81,7 +81,7 @@ namespace ClassLibrary1
 
             this._blueprints = [];
 
-            this._minResearch = CalcMinResearch();
+            this._minResearch = CalcMinResearch(Game);
         }
         internal void NewGame()
         {
@@ -120,62 +120,62 @@ namespace ClassLibrary1
 
             return result;
         }
-        internal void AddBackground()
-        {
-            //skip only when starting a new game
-            if (_progress.Count > 0)
-            {
-                var types = _progress.Select(p => p.Key).Where(CanResearch);
-                if (!types.Any())
-                    types = [_researching];
-                bool P1(Type t) => _progress[t] > 0;
-                bool P2(Type t) => !(_choices.TryGetValue(t, out int v) && _progress[t] + 1 >= v);
-                bool P3(Type t) => !_choices.ContainsKey(t);
+        //internal void AddBackground()
+        //{
+        //    //skip only when starting a new game
+        //    if (_progress.Count > 0)
+        //    {
+        //        var types = _progress.Select(p => p.Key).Where(CanResearch);
+        //        if (!types.Any())
+        //            types = [_researching];
+        //        bool P1(Type t) => _progress[t] > 0;
+        //        bool P2(Type t) => !(_choices.TryGetValue(t, out int v) && _progress[t] + 1 >= v);
+        //        bool P3(Type t) => !_choices.ContainsKey(t);
 
-                var filtered = types.Where(P1).Where(P2);
-                if (!filtered.Any())
-                {
-                    filtered = types.Where(P3);
-                    if (!filtered.Any())
-                    {
-                        filtered = types.Where(P2);
-                        if (!filtered.Any())
-                            filtered = types.Where(P1);
-                        else
-                            ;
-                    }
-                    else
-                        ;
-                }
-                if (filtered.Any())
-                    types = filtered;
-                else
-                    ;
+        //        var filtered = types.Where(P1).Where(P2);
+        //        if (!filtered.Any())
+        //        {
+        //            filtered = types.Where(P3);
+        //            if (!filtered.Any())
+        //            {
+        //                filtered = types.Where(P2);
+        //                if (!filtered.Any())
+        //                    filtered = types.Where(P1);
+        //                else
+        //                    ;
+        //            }
+        //            else
+        //                ;
+        //        }
+        //        if (filtered.Any())
+        //            types = filtered;
+        //        else
+        //            ;
 
-                int max = _choices.Values.Max();
-                var dict = types.ToDictionary(t => t, t =>
-                {
-                    int p = _progress[t];
-                    double pLimit = max / 2.0;
-                    if (p > pLimit)
-                    {
-                        double factor = pLimit / (double)p;
-                        p = Game.Rand.Round(pLimit * factor * factor);
-                    }
-                    if (!_choices.TryGetValue(t, out int c))
-                        c = max * 2;
-                    return 6 * p + c + 1;
-                });
+        //        int max = _choices.Values.Max();
+        //        var dict = types.ToDictionary(t => t, t =>
+        //        {
+        //            int p = _progress[t];
+        //            double pLimit = max / 2.0;
+        //            if (p > pLimit)
+        //            {
+        //                double factor = pLimit / (double)p;
+        //                p = Game.Rand.Round(pLimit * factor * factor);
+        //            }
+        //            if (!_choices.TryGetValue(t, out int c))
+        //                c = max * 2;
+        //            return 6 * p + c + 1;
+        //        });
 
-                Type select = Game.Rand.SelectValue(dict);
-                _progress[select]++;
-            }
-            else
-                ;
-        }
-        //internal Type FreeTech(int value)
-        //{            
+        //        Type select = Game.Rand.SelectValue(dict);
+        //        _progress[select]++;
+        //    }
+        //    else
+        //        ;
         //}
+        ////internal Type FreeTech(int value)
+        ////{            
+        ////}
 
         internal void Combined(MechBlueprint blueprint) => _blueprints.Add(blueprint);
         //no randomness; will be called once per mech
@@ -312,13 +312,16 @@ namespace ClassLibrary1
         {
             //consts?
             double mult = (1 - Math.Pow(previous / (double)_researchLast, _researchLast / Game.Consts.ResearchFactor));
-            if (IsUpgradeOnly(_researching, previous))
+            if (IsUpgradeOnly(Researching, previous))
                 mult *= .65;
             double padding = Consts.CoreResearch * 2.1;
             //TODO: compare with enemy research factor growth 
             mult *= ((_researchLast + _progress.Values.Sum() + padding) / (1.0 + Game.Turn) + padding) / (39 + Game.Turn / 3.9 + padding);
             nextAvg = GetNext(_nextAvg) * mult;
             this._nextAvg += nextAvg;
+
+            if (IsMech(Researching))
+                nextAvg *= 1.3;
 
             double devDiv = Math.Pow(_researchLast + nextAvg, .21);
             nextDev = 1.04 / devDiv;
@@ -371,7 +374,8 @@ namespace ClassLibrary1
 
             return amt;
         }
-        internal static double GetNext(double v) => Math.Pow(v * .78 + 390, .65);
+        private double GetNext(double v) => GetNext(Game.Consts, v);
+        internal static double GetNext(Consts consts, double v) => Math.Pow(v * consts.ResearchNextMult + consts.ResearchNextAdd, consts.ResearchNextPow);
 
         public bool HasType(Type research)
         {
@@ -390,8 +394,8 @@ namespace ClassLibrary1
         {
             return _researching;
         }
-        public int GetMinCost() => Game.Rand.Round(Math.Pow(GetTotalLevel() + 2.6 * Game.Consts.ResearchFactor, 0.78));
-        public int GetMaxCost() => Game.Rand.Round(Math.Pow(GetTotalLevel() + 1.69 * Game.Consts.ResearchFactor, 0.91));
+        public int GetMinCost() => Game.Rand.Round(Math.Pow(GetTotalLevel() + Game.Consts.MinCostPlayerAdd, Game.Consts.MinCostPlayerPow));
+        public int GetMaxCost() => Game.Rand.Round(Math.Pow(GetTotalLevel() + Game.Consts.MaxCostPlayerAdd, Game.Consts.MaxCostPlayerPow)) + Game.Consts.MaxCostPlayerAddtl;
         public bool MakeType(Type type)
         {
             double totalPow, typePow;
@@ -426,7 +430,7 @@ namespace ClassLibrary1
             return Math.Pow(GetResearchMult(Game.Consts, GetTotalLevel()) * GetResearchMult(Game.Consts, GetLast(type)), pow / 2.0);
         }
 
-        private static ReadOnlyDictionary<Type, int> CalcMinResearch()
+        private static ReadOnlyDictionary<Type, int> CalcMinResearch(Game game)
         {
             Dictionary<Type, int> retVal = [];
             HashSet<Type> all = [.. Enum.GetValues<Type>()];
@@ -465,8 +469,8 @@ namespace ClassLibrary1
             return retVal.AsReadOnly();
 
             //TODO: const
-            static double GetResearch(double research, double type) =>
-                research + .78 * GetNext(research) * type / _avgTypeCost;
+            double GetResearch(double research, double type) =>
+                research + .78 * GetNext(game.Consts, research) * type / _avgTypeCost;
         }
 
         public static IEnumerable<Type> GetUnlocks(Type selected)

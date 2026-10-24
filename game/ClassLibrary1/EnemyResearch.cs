@@ -138,8 +138,8 @@ namespace ClassLibrary1
 
         internal bool HasType(Type type) => !_unlockTurns.ContainsKey(type) || _unlockTurns[type] < Game.Turn;
         public int GetBlueprintLevel() => Game.Rand.Round(TotResearch);
-        public int GetMinCost() => Game.Rand.Round(Math.Pow(TotResearch + 7.8 * Game.Consts.ResearchFactor, 0.65));
-        public int GetMaxCost() => Game.Rand.Round(Math.Pow(TotResearch + .39 * Game.Consts.ResearchFactor, 1.04)) + 390;
+        public int GetMinCost() => Game.Rand.Round(Math.Pow(TotResearch + Game.Consts.MinCostEnemyAdd, Game.Consts.MinCostEnemyPow));
+        public int GetMaxCost() => Game.Rand.Round(Math.Pow(TotResearch + Game.Consts.MaxCostEnemyAdd, Game.Consts.MaxCostEnemyPow)) + Game.Consts.MaxCostEnemyAddtl;
 
         public double GetMult(Type type, double pow)
         {

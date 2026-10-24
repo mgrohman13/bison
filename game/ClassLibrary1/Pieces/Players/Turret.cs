@@ -146,8 +146,8 @@ namespace ClassLibrary1.Pieces.Players
         [DataContract(IsReference = true)]
         private class Values() : IUpgradeValues
         {
-            private readonly double attLaser = Rand(.65), rangeLaser = Rand(LASER_RANGE_MULT, min: 1),
-                defLaser = Rand(.78), protLaser = Rand(1.3);
+            private readonly double attLaser = Rand(.78), rangeLaser = Rand(LASER_RANGE_MULT, min: 1),
+                defLaser = Rand(.65), protLaser = Rand(1.3);
             private double energy, mass, energyLaser, massLaser;
             private double costMult, att, def, protection, range, resilience, vision;
 
@@ -172,7 +172,6 @@ namespace ClassLibrary1.Pieces.Players
                 UpgradeBuildingCost(game, 1);
 
                 Consts consts = game.Consts;
-                //TODO: increase on TurretShields
                 SetCost(consts, .52, .91, out this.energy, out this.mass);
                 SetCost(consts, 1, consts.EnergyMassRatio, out this.energyLaser, out this.massLaser);
 
@@ -205,21 +204,27 @@ namespace ClassLibrary1.Pieces.Players
                 Research.Type type = ((IResearch)research).GetType();
                 Blueprint Gen()
                 {
+                    double mult = 1;
+
                     var prev = GetBlueprint(laser, this);
                     double energyCost = laser ? this.energyLaser : this.energy;
                     double massCost = laser ? this.massLaser : this.mass;
                     byte version = (laser ? Laser : Turret)?.Version ?? 0;
 
-                    double vision = Rand(this.vision, .21, 1);
+                    List<IAttacker.Values> attacker = GetAttacks(game, laser, prev, ref mult);
+                    List<IKillable.Values> killable = GetKillable(research, laser, prev, ref mult);
+
+                    double resilience = Game.Rand.GaussianCapped(mult * this.resilience, .169 / this.resilience, Math.Max(2 * this.resilience - 1, 0));
+                    if (type != Research.Type.TurretDefense && prev != null) //check lower?
+                        resilience = Game.Rand.Range(resilience, prev.Resilience);
+                    mult = Math.Sqrt(mult * this.resilience / resilience);
+
+                    double vision = Rand(mult * this.vision, .21, 1);
                     if (type != Research.Type.TurretRange && prev != null)
                         vision = Game.Rand.Range(vision, prev.Vision);
+                    mult = Math.Sqrt(mult * this.vision / vision);
 
-                    double resilience = Game.Rand.GaussianCapped(this.resilience, .169 / this.resilience, Math.Max(2 * this.resilience - 1, 0));
-                    if (type != Research.Type.TurretDefense && prev != null)
-                        resilience = Game.Rand.Range(resilience, prev.Resilience);
-
-                    return new(game, energyCost, massCost, laser, ++version, research.GetTotalLevel(), vision, resilience,
-                        GetKillable(research, laser, prev), GetAttacks(game, laser, prev));
+                    return new(game, energyCost, massCost, laser, ++version, research.GetTotalLevel(), vision, resilience, killable, attacker);
                 }
 
                 if (!laser)
@@ -229,67 +234,106 @@ namespace ClassLibrary1.Pieces.Players
 
                 this.Rounding = Game.Rand.NextDouble();
             }
-            public List<IKillable.Values> GetKillable(IResearch research, bool laser, Blueprint prev)
+            public List<IKillable.Values> GetKillable(IResearch research, bool laser, Blueprint prev, ref double mult)
             {
                 List<IKillable.Values> results = [];
-                bool rand = research.GetType() != Research.Type.TurretDefense && prev != null;
+                bool isDef = research.GetType() == Research.Type.TurretDefense;
 
                 double d = this.def * (laser ? this.defLaser : 1);
-                int def = RandInt(d);
-                if (rand)
-                    def = Game.Rand.RangeInt(def, prev.Killable[0].Defense);
+                int def = RandInt(mult * d);
+                if (prev != null)
+                {
+                    int prevDef = prev.Killable[0].Defense;
+                    if (!isDef)
+                        def = Game.Rand.RangeInt(def, prevDef);
+                    else if (def < prevDef)
+                        def = prevDef;
+                }
+                mult = Math.Sqrt(mult * d / def);
                 results.Add(new(CombatTypes.DefenseType.Hits, def));
 
                 if (laser || research.HasType(Research.Type.TurretShields))
                 {
                     CombatTypes.DefenseType type = laser ? CombatTypes.DefenseType.Armor : CombatTypes.DefenseType.Shield;
                     d = this.protection * (laser ? this.protLaser : 1);
-                    def = RandInt(d);
-                    if (prev != null && prev.Killable.Count > 1 && rand)
-                        def = Game.Rand.RangeInt(def, prev.Killable[1].Defense);
+                    def = RandInt(mult * d);
+                    if (prev != null && prev.Killable.Count > 1)
+                    {
+                        int prevDef = prev.Killable[1].Defense;
+                        if (!isDef)
+                            def = Game.Rand.RangeInt(def, prevDef);
+                        else if (def < prevDef)
+                            def = prevDef;
+                    }
+                    mult = Math.Sqrt(mult * d / def);
                     results.Add(new(type, def));
                 }
 
                 return results;
             }
-            public List<IAttacker.Values> GetAttacks(Game game, bool laser, Blueprint prev)
+            public List<IAttacker.Values> GetAttacks(Game game, bool laser, Blueprint prev, ref double mult)
             {
                 Research.Type research = ((IResearch)game.Player.Research).GetType();
                 CombatTypes.AttackType type = laser ? CombatTypes.AttackType.Energy : CombatTypes.AttackType.Kinetic;
 
                 double a = this.att * (laser ? this.attLaser : 1);
-                int att = RandInt(a);
-                if (research != Research.Type.TurretAttack && prev != null)
-                    att = Game.Rand.RangeInt(att, prev.Attacker[0].Attack);
+                int att = RandInt(mult * a);
+                if (prev != null)
+                {
+                    int prevAtt = prev.Attacker[0].Attack;
+                    if (research != Research.Type.TurretAttack)
+                        att = Game.Rand.RangeInt(att, prevAtt);
+                    else if (att < prevAtt)
+                        att = prevAtt;
+                }
+                mult = Math.Sqrt(mult * a / att);
 
-                double range = this.range * (laser ? this.rangeLaser : 1);
-                range = Rand(range, .13, Attack.MIN_RANGED);
-                if (research != Research.Type.TurretRange && prev != null)
-                    range = Game.Rand.Range(range, prev.Attacker[0].Range);
+                double r = this.range * (laser ? this.rangeLaser : 1);
+                double range = Rand(mult * r, .13, Attack.MIN_RANGED);
+                if (prev != null)
+                {
+                    double prevRange = prev.Attacker[0].Range;
+                    if (research != Research.Type.TurretRange)
+                        range = Game.Rand.Range(range, prevRange);
+                    else if (range < prevRange)
+                        range = prevRange;
+                }
+                mult = Math.Sqrt(mult * r / range);
 
-                int reload = Reload(type, att, out int max);
+                int reload = Reload(type, att, out int max, mult);
                 if (laser)
                     reload += Game.Rand.Next(3);
-                if (research != Research.Type.TurretAttack && prev != null)
-                    reload = Game.Rand.RangeInt(reload, prev.Attacker[0].Reload);
+                if (prev != null)
+                {
+                    int prevReload = prev.Attacker[0].Reload;
+                    if (research != Research.Type.TurretAttack)
+                        reload = Game.Rand.RangeInt(reload, prevReload);
+                    else if (reload < prevReload)
+                        reload = prevReload;
+                }
                 reload = Math.Min(Math.Max(reload, 1), max);
+                mult = Math.Sqrt(mult * game.CombatTypes.ReloadAvg(type, att) / reload);
 
                 List<IAttacker.Values> attacks = [new(type, att, range, reload)];
 
                 if (!laser || Game.Rand.Bool())
                 {
                     type = CombatTypes.AttackType.Kinetic;
-                    double m = laser ? .5 : .78;
-                    int melee = RandInt(Math.Pow(1 + m * a * Math.Sqrt(a / (double)att), .91));
-                    int mr = Reload(type, melee, out _);
+                    double m = laser ? .52 : .65;
+                    m = Math.Pow(1 + m * a * Math.Sqrt(a / (double)att), .91);
+                    int melee = RandInt(mult * m);
+                    mult = Math.Sqrt(mult * m / melee);
+                    int mr = Reload(type, melee, out _, mult);
+                    mult = Math.Sqrt(mult * game.CombatTypes.ReloadAvg(type, melee) / mr);
                     attacks.Add(new(type, melee, Attack.MELEE_RANGE, mr));
                 }
 
-                int Reload(CombatTypes.AttackType type, int att, out int max)
+                int Reload(CombatTypes.AttackType type, int att, out int max, double mult)
                 {
                     double r = (1 + game.CombatTypes.ReloadAvg(type, att)) / 2.0;
                     max = att == 1 ? att : att - 1;
                     int min = (int)Math.Ceiling(Math.Max(2 * r - max, 1));
+                    r *= mult;
                     return r > min ? Game.Rand.GaussianCappedInt(r, .13, min) : min;
                 }
 

@@ -74,9 +74,9 @@ namespace ClassLibrary1.Map
 
             static int Start(double avg) => Game.Rand.GaussianOEInt(avg, .21, .13, Game.Rand.Bool() ? 1 : 0);
             _resourcePool = new() { { ResourceType.Foundation, Start(1.13) },
-                { ResourceType.Biomass, Start(Math.PI) }, { ResourceType.Artifact, Start(5.2) }, { ResourceType.Metal, Start(7) }, };
+                { ResourceType.Biomass, Start(Math.PI) }, { ResourceType.Artifact, Start(6.5) }, { ResourceType.Metal, Start(7) }, };
 
-            int numPaths = Game.Rand.GaussianOEInt(Math.PI, game.Consts.PathDev / 2.0, .039, 2);
+            int numPaths = Game.Rand.GaussianOEInt(Math.PI, .104, .039, 2);
             double separation = game.Consts.PathMinSeparation;
             separation = Game.Rand.GaussianCapped(separation, .104, Math.Max(0, 2 * separation - TWO_PI)) / numPaths;
             _paths = GeneratePaths(numPaths, separation, out double[] pathAngles);
@@ -113,7 +113,7 @@ namespace ClassLibrary1.Map
         {
             separation /= 2.6;
             double caveMult = Math.PI / numPaths;
-            int numCaves = Game.Rand.GaussianOEInt(2 + (Math.PI - 2) * caveMult * caveMult, Game.Consts.CaveDev, Game.Consts.CaveOE / 2.0, 2);
+            int numCaves = Game.Rand.GaussianOEInt(2 + (Math.PI - 2) * caveMult * caveMult, .13, .065, 2);
             List<Cave> caves = [];
             for (int e = 0; e < numCaves; e++)
             {
@@ -133,7 +133,7 @@ namespace ClassLibrary1.Map
                 while (caves.Select(c => GetAngle(c.Center)).Concat(pathAngles).Any(a => GetAngleDiff(caveDir, a) < separation));
 
                 PointD cave = GetPoint(caveDir, Game.Rand.GaussianOE(Game.Consts.CaveDistance * distMult,
-                    Game.Consts.CaveDev / distMult, Game.Consts.CaveOE * 2.0, Game.Consts.CaveMinDist));
+                    .13 / distMult, .26, Game.Consts.CaveMinDist));
                 PointD connect = Game.Rand.SelectValue(caves.Select(c => c.Center).Concat(_paths.Select(p => p.GetClosestPoint(cave.X, cave.Y)))
                      .OrderBy(p => GetDistSqr(cave, p)).Take(2));
                 caves.Add(new(Game.Consts, cave, connect));//, connectCave));
@@ -157,10 +157,16 @@ namespace ClassLibrary1.Map
             if (Game.TEST_MAP_GEN.HasValue)
             {
                 int v = Game.TEST_MAP_GEN.Value;
-                foreach (var p in Game.Rand.Iterate(-v, v, -v, v))
-                    CreateTreasure(GetTile(p));
+                GenAllTreasure(Rectangle.FromLTRB(-v, -v, v, v));
             }
         }
+        private void GenAllTreasure(Rectangle r)
+        {
+            foreach (var p in Game.Rand.Iterate(r.Left, r.Right, r.Top, r.Bottom))
+                if (!_explored.Contains(p))
+                    CreateTreasure(GetTile(p));
+        }
+
         internal void Clear(Point center, double range)
         {
             ClearTerrain(Tile.GetPointsInRange(center, range).SelectMany(e => Tile.GetPointsInRange(e, Rand())));
@@ -426,6 +432,8 @@ namespace ClassLibrary1.Map
         {
             int Inflate(double dir) => Game.Rand.GaussianOEInt(39 * Math.Sqrt(_gameBounds.Width * _gameBounds.Height) / dir, .13, .13) + 1;
             _gameBounds.Inflate(Inflate(_gameBounds.Width), Inflate(_gameBounds.Height));
+
+            GenAllTreasure(_gameBounds);
         }
 
         public bool Visible(int x, int y)
@@ -443,13 +451,14 @@ namespace ClassLibrary1.Map
             return Game.TEST_MAP_GEN.HasValue || Game.GameOver || visible;
         }
 
-        internal void AddPiece(Piece piece)
+        internal void AddPiece(Piece piece, out HashSet<Point> researchTiles)
         {
             _pieces.Add(piece.Tile.Location, piece);
 
+            researchTiles = [];
             if (piece is PlayerPiece playerPiece)
             {
-                UpdateVision(playerPiece);
+                UpdateVision(playerPiece, out researchTiles);
                 Treasure.Collect(piece.Tile);
             }
         }
@@ -457,29 +466,38 @@ namespace ClassLibrary1.Map
         {
             _pieces.Remove(piece.Tile.Location);
         }
-        internal bool UpdateVision(PlayerPiece playerPiece)
+        //internal bool UpdateVision(PlayerPiece playerPiece) => UpdateVision(playerPiece, out _);
+        internal bool UpdateVision(PlayerPiece playerPiece, out HashSet<Point> researchTiles)
         {
+            researchTiles = [];
             double vision = playerPiece.Vision;
             if (vision > 0)
-                return UpdateVision(playerPiece.Tile.Location, vision);
+                return UpdateVision(playerPiece.Tile.Location, vision, out researchTiles);
             return false;
         }
-        internal void UpdateVision(IEnumerable<Tile> tiles)
+        //internal void UpdateVision(IEnumerable<Tile> tiles) => UpdateVision(tiles, out _);
+        internal void UpdateVision(IEnumerable<Tile> tiles, out HashSet<Point> researchTiles)
         {
+            researchTiles = [];
             foreach (var t in Game.Rand.Iterate(tiles))
                 if (t != null)
-                    UpdateVision(t.Location, 0);
+                    UpdateVision(t.Location, 0, out researchTiles);
         }
-        internal bool UpdateVision(Point point, double vision)
+        //internal bool UpdateVision(Point point, double vision) => UpdateVision(point, vision, out _);
+        internal bool UpdateVision(Point point, double vision, out HashSet<Point> researchTiles)
         {
             LogEvalTime();
 
             bool found = false;
+            researchTiles = [];
             foreach (Point p in Tile.GetAllVision(this, point, vision))
                 if (_explored.Add(p))
                 {
                     if (Game.Rand.Next(Game.Consts.ExploreForResearch) == 0)
-                        Game.Player.Research.AddBackground();
+                    {
+                        Game.Player.AddResearch(1);
+                        researchTiles.Add(p);
+                    }
 
                     Tile explored = GetTile(p);
                     CreateTreasure(explored);
@@ -623,8 +641,7 @@ namespace ClassLibrary1.Map
                         fMult *= baseMult;
                     fMult *= 2.6;
                 }
-
-                // TODO: Consts
+                 
                 if (_resourcePool.Values.Any(v => v <= 0))
                 {
                     _resourcePool[ResourceType.Artifact] += Game.Rand.Round(Game.Consts.PoolArtifact);

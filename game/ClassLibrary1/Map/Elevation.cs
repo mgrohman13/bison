@@ -50,22 +50,52 @@ namespace ClassLibrary1.Map
                 1.75 * consts.ElevationMaxEffectDist / (2 * Math.Min(dist + 1, consts.ElevationMaxEffectDist) + consts.ElevationMaxEffectDist);
             public double Round(Consts consts, double height, IEnumerable<Elevation> all)
             {
+                //var ordered = all.SelectMany(e => e._steps).Order().ToList();
+
                 List<double> adjacent = null;
 
                 double max = _steps.Count > 0 ? _steps[^1] : 0;
                 while (height > max)
                 {
                     //TODO: Consts
-                    double next = 1 + Game.Rand.Weighted(.91) + Game.Rand.OE(.39) + Game.Rand.GaussianCapped(.78, .65); //3.08
+                    double next = 1 + Game.Rand.Weighted(.91) + Game.Rand.OE(.39) + Game.Rand.GaussianCapped(.78, .65) + Game.Rand.DoubleHalf(max); //3.08+max/2
                     max += next;
 
                     adjacent ??= [.. all.Where(e => e != this && Tile.GetDistanceD(e._center, this._center) < consts.ElevationMaxEffectDist * 2)
                         .SelectMany(e => e._steps)];
-                    var match = adjacent.Where(s => Math.Abs(s - max) < Game.Rand.GaussianCapped(1.3, .13)).ToArray();
+                    var match = adjacent.Where(s => Math.Abs(s - max) <= Game.Rand.GaussianOE(1.69, .21, .13, .1)).ToArray();
                     if (!match.Any())
-                        match = all.SelectMany(e => e._steps).Where(s => Math.Abs(s - max) < Game.Rand.GaussianCapped(.169, .052, .104)).ToArray();
+                        match = all.SelectMany(e => e._steps).Where(s => Math.Abs(s - max) <= Game.Rand.GaussianCapped(.15, .05, .1)).ToArray();
                     if (match.Any())
+                        //{
                         max = Game.Rand.SelectValue(match);
+                    //}
+                    //else if (ordered.Any())
+                    //{
+                    //    int low = 0, high = ordered.Count - 1;
+                    //    while (high - low > 1)
+                    //    {
+                    //        int b = Game.Rand.Round((low + high) / 2.0);
+                    //        double val = ordered[b];
+                    //        if (val < max)
+                    //            high = b;
+                    //        else
+                    //            low = b;
+                    //    }
+
+                    //    if (Game.Rand.Bool())
+                    //        (low, high) = (high, low);
+                    //    double lowVal = ordered[low];
+                    //    double highVal = ordered[high];
+                    //    double select = max;
+                    //    if (Math.Abs(lowVal - max) < Math.Abs(highVal - max))
+                    //        select = lowVal;
+                    //    else
+                    //        select = highVal;
+
+                    //    if (Math.Abs(select - max) <= .1)
+                    //        max = select;
+                    //}
 
                     _steps.Add(max);
                 }

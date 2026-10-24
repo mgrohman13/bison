@@ -80,7 +80,7 @@ namespace ClassLibrary1.Pieces.Behavior.Combat
                     energy += cost;
             }
             if (setCur == null)
-                Piece.Side.AddResources(energy, mass);
+                Game.AddOrBalancePlayer(Piece.Side, energy, mass);
 
             for (int a = 0; a < values.Count; a++)
             {

@@ -161,19 +161,41 @@ namespace ClassLibrary1.Pieces.Enemies
             }
             return exit != null;
         }
-        internal Tile GetOutTile() => GetOutTile(null, out _);
-        internal Tile GetOutTile(IMovable movable, out Alien combine)
+        internal Tile GetOutTile()
         {
-            combine = null;
-            if (_lastPorted != null && !_lastPorted.Dead
-                    && _lastPorted.Tile.GetDistance(this.Tile) < Game.Rand.DoubleFull(_range + Math.Abs(Game.Rand.Gaussian(_range))))
-                combine = _lastPorted;
-            if (movable?.Piece is Alien alien && Game.Rand.Bool())
-                _lastPorted = alien;
-
             if (Exit)
                 return Game.Map.RandTile(Tile.LocationD, _range);
             return null;
+        }
+        internal Alien Ported(Piece piece, double combineCost)
+        {
+            Alien combine = null;
+            if (Exit && piece is Alien alien)
+            {
+                if (Game.Rand.Bool())
+                {
+                    var choices = Side.PiecesOfType<Alien>().Where(CheckDist);
+                    if (choices.Any())//weight by dist?
+                        _lastPorted = Game.Rand.SelectValue(choices, a =>
+                        {
+                            double m = combineCost / (combineCost + a.Cost);
+                            return Game.Rand.Round(ushort.MaxValue * m * m);
+                        });
+                }
+                if (_lastPorted != null && _lastPorted != alien && !_lastPorted.Dead && CheckDist(_lastPorted))
+                    combine = _lastPorted;
+                if (combine != null)
+                {
+                    double c = combine.Cost + Game.Rand.DoubleHalf(alien.Cost);
+                    double mult = c / (c + combineCost);
+                    if (Game.Rand.Bool(mult * mult))
+                        _lastPorted = null;
+                }
+                if (Game.Rand.Bool(combineCost / (combineCost + alien.Cost)))
+                    _lastPorted = alien;
+                bool CheckDist(Alien alien) => alien.Tile.GetDistance(alien.Tile) < Game.Rand.DoubleFull(_range) + Math.Abs(Game.Rand.Gaussian(_range));
+            }
+            return combine;
         }
 
         public override string ToString()

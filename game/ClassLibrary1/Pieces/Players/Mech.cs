@@ -104,7 +104,7 @@ namespace ClassLibrary1.Pieces.Players
         public bool Combine(Mech other)
         {
             //Mech other = GetCombine();
-            if (other != null)
+            if (other != null && GetCombinations().Contains(other))
             {
                 Values values = GetValues(Game);
                 int level = values.GenResearchLevel(Math.Max(Blueprint.ResearchLevel, other.Blueprint.ResearchLevel));
@@ -199,8 +199,20 @@ namespace ClassLibrary1.Pieces.Players
             private void UpgradeCombineMechs(Game game)
             {
                 this.toLevel = Math.Max(this.toLevel + 1, game.Player?.Research.GetBlueprintLevel() ?? 0);
-                int minUpg = game.Player?.PiecesOfType<Mech>().Select(m => m.Blueprint.ResearchLevel).Order().Skip(1).FirstOrDefault() ?? 0;
-                this.fromLevel = Game.Rand.RangeInt(Math.Max(minUpg, this.fromLevel) + 1, Math.Max(MinLevel, Game.Rand.Round(this.toLevel - game.Consts.CombineResearchBuffer)));
+
+                var mechs = game.Player?.PiecesOfType<Mech>();
+                var top = mechs.Where(m => m.Blueprint.UpgradeTo == null);
+                if (top.Skip(1).Any())
+                    mechs = top;
+
+                int min = mechs.Select(m => m.Blueprint.ResearchLevel).Order().Skip(1).FirstOrDefault();
+                int max = Math.Max(MinLevel, Game.Rand.Round(this.toLevel - game.Consts.CombineResearchBuffer));
+                double weight = (this.fromLevel + max + max) / 3.0;
+                weight = weight / (weight + (min + min + max) / 3.0);
+                weight = Math.Sqrt(weight * 2.0) / 2.0;
+                min = Math.Max(this.fromLevel, min) + 1;
+
+                this.fromLevel = min + Game.Rand.WeightedInt(max - min, weight);
                 this.deviation = Math.Sqrt(deviation + 1) - 1;
             }
         }

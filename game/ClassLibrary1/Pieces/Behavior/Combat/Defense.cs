@@ -81,7 +81,7 @@ namespace ClassLibrary1.Pieces.Behavior.Combat
             }
 
             if (!cur.HasValue)
-                Piece.Side.AddResources(-costE, -costM);
+                Game.AddOrBalancePlayer(Piece.Side, -costE, -costM);
         }
 
         internal void DoDamage(Attack attack)

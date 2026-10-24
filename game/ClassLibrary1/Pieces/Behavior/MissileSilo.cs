@@ -79,16 +79,15 @@ namespace ClassLibrary1.Pieces.Behavior
                         double attLoss = Consts.StatValue(attack.AttackMax);
                         attLoss = (attLoss - Consts.StatValue(attack.AttackCur)) / attLoss;
                         attLoss *= values.Energy + values.Mass * Piece.Game.Consts.EnergyMassRatio;
-                        energy += attLoss * attMult;
+                        energy += attLoss * attMult * Piece.Game.Consts.EnergyBalanceMult;
 
-                        killable.Piece.Side.AddResources(energy);
+                        Game.AddOrBalancePlayer(killable.Piece.Side, energy);
 
                         double income = Piece.Game.Enemy.IncomeReference();
                         double mult = (energy + income) / income;
-
-                        double spawnerMult = Math.Sqrt(mult);
+                         
                         foreach (Tile tile in Game.Rand.Iterate(tiles))
-                            Piece.Game.Map.GetClosestSpawner(tile.Location).Spawner.Mult(Game.Rand.Range(1, spawnerMult));
+                            Piece.Game.Map.GetClosestSpawner(tile.Location).Spawner.Mult(Game.Rand.Range(1, mult)); //Math.Sqrt(mult)
 
                         mult *= mult;
                         Alien.IncMorale(enemy, mult, true, .52, tiles);

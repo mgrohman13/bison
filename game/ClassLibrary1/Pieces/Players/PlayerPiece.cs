@@ -1,5 +1,4 @@
-﻿using ClassLibrary1.Pieces.Behavior;
-using ClassLibrary1.Pieces.Behavior.Combat;
+﻿using ClassLibrary1.Pieces.Behavior.Combat;
 using ClassLibrary1.Pieces.Terrain;
 using System;
 using System.Runtime.Serialization;
@@ -18,11 +17,11 @@ namespace ClassLibrary1.Pieces.Players
             protected set
             {
                 this._vision = value;
-                Game.Map.UpdateVision(this);
+                Game.Map.UpdateVision(this, out _);
             }
         }
 
-        protected override bool DropsTreasure => HasBehavior<IMovable>();
+        protected override bool DropsTreasure => true;// HasBehavior<IMovable>();
         public double VisionBase => _vision;
 
         internal PlayerPiece(Tile tile, double vision)
@@ -79,13 +78,19 @@ namespace ClassLibrary1.Pieces.Players
                 double totCur = 0, totMax = 0;
                 foreach (var d in killable.AllDefenses)
                 {
-                    double mult = d.Type == CombatTypes.DefenseType.Hits ? 2 : 1;
+                    double mult = d.Type switch
+                    {
+                        CombatTypes.DefenseType.Hits => 3,
+                        CombatTypes.DefenseType.Shield => 1.5,
+                        CombatTypes.DefenseType.Armor => 2.5,
+                        _ => throw new Exception(),
+                    };
                     totCur += Consts.StatValue(d.DefenseCur) * mult;
                     totMax += Consts.StatValue(d.DefenseMax) * mult;
                 }
                 if (HasBehavior(out IAttacker attacker))
                 {
-                    double mult = 1 / 3.0;
+                    const double mult = 1;
                     foreach (var a in attacker.Attacks)
                     {
                         totCur += Consts.StatValue(a.AttackCur) * mult;

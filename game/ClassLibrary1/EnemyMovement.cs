@@ -6,6 +6,7 @@ using ClassLibrary1.Pieces.Players;
 using MattUtil;
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Linq;
 using AIState = ClassLibrary1.Pieces.Enemies.EnemyPiece.AIState;
@@ -20,7 +21,7 @@ namespace ClassLibrary1
             Debug.WriteLine($"EnemyMovement.PlayTurn, difficulty: {(float)difficulty}, aggression: {(float)aggression}");
 
             double offset = 0;
-            offset = game.Enemy.Pieces.Average(Time);
+            offset = Game.Rand.GaussianCapped(game.Enemy.Pieces.Average(Time), .13);
             double totalTime = offset + game.Enemy.Pieces.Sum(Time);
             double progress = offset / totalTime;
 
@@ -30,7 +31,7 @@ namespace ClassLibrary1
             if (allTargets.Count > 0)
             {
                 avgHp = allTargets.Keys.Average(DefWeight);
-                avgWeight = allTargets.Keys.Average(k => GetKillWeight(k, avgHp, null, null));
+                avgWeight = allTargets.Keys.Average(k => GetKillWeight(k, avgHp, null, null, null));
             }
 
             UpdateProgress(null, progress);
@@ -38,7 +39,7 @@ namespace ClassLibrary1
             foreach (var piece in Game.Rand.Iterate(game.Enemy.Pieces.Cast<EnemyPiece>()).OrderBy(p => p is Hive ? 1 : 2))
                 if (piece != null && piece.GetBehavior<IKillable>()?.Dead != true)
                 {
-                    progress += Time(piece) / totalTime;
+                    progress += Game.Rand.GaussianCapped(Time(piece) / (offset + totalTime), .13);
                     allTargets = PlayTurn(piece, difficulty, aggression, clearPaths, combineCost, moved, playerAttacks, allTargets, avgHp, avgWeight);
                     UpdateProgress(piece.Tile?.Visible == true ? piece.Tile : null, Math.Min(progress, 1));
                 }
@@ -137,6 +138,8 @@ namespace ClassLibrary1
             AIState state = piece.TurnState(difficulty, aggression, clearPaths, playerAttacks, moveTiles, extendedTargets, out List<Point> fullPath);
             usePortal &= (state == AIState.Fight || state == AIState.Patrol || state == AIState.Rush);
 
+            double morale = alien?.Morale ?? 1;
+
             IKillable target = null;
             if (attPiece != null && state != AIState.Retreat)
                 if (targets.Count > 0)
@@ -158,7 +161,7 @@ namespace ClassLibrary1
             double GetGroupWeight(IKillable killable)
             {
                 var defenders = allTargets[killable];
-                return defenders.Sum(p => GetKillWeight(p.Key, avgHp, state, target) * p.Value) / (double)defenders.Values.Sum();
+                return defenders.Sum(p => GetKillWeight(p.Key, avgHp, state, morale, target) * p.Value) / (double)defenders.Values.Sum();
             }
 
             double defValue = 0;
@@ -232,8 +235,6 @@ namespace ClassLibrary1
                 var armor = killPiece.Protection.SingleOrDefault(d => d.Type == CombatTypes.DefenseType.Armor && d.DefenseCur < d.DefenseMax);
                 if (armor != null)
                     repair += armor.GetRegen() / 2.0;
-
-                double morale = alien?.Morale ?? 1;
 
                 Debug.WriteLine(piece);
 
@@ -394,7 +395,7 @@ namespace ClassLibrary1
                     {
                         var friendly = moveTile.GetAdjacentTiles().Select(t => (t.Piece?.GetBehavior<IKillable>()))
                             .Where(k => k != null && k.Piece.Side == piece.Side && k.Piece != piece && moved.Contains(k.Piece)
-                                && !(piece is Hive && state == AIState.Rush && extendedTargets.Count == 0)).ToList();
+                                && !(k.Piece is Hive && state == AIState.Rush && extendedTargets.Count == 0)).ToList();
                         if (friendly.Count > 0)
                         {
                             int count = 0;
@@ -410,13 +411,23 @@ namespace ClassLibrary1
                                 count++;
                             }
                             defWeight = (1 + Math.Pow(defWeight, 2.0 / count)) * count;
-                            if (!usePortal && (friendly.OfType<Hive>().Any() || friendly.OfType<Portal>().Any()))
-                                defWeight *= Math.Sqrt(defWeight);
+
                             double exponent = .25 / playerAttWeight;
                             if (exponent > 1)
                                 exponent = Math.Log(exponent);
                             else
                                 exponent = Math.Sqrt(exponent);
+
+                            bool hive = friendly.OfType<Hive>().Any();
+                            double pAtt = friendly.Max(f => playerAttacks.GetValueOrDefault(f.Piece.Tile));
+                            if ((hive || friendly.OfType<Portal>().Any()) && Game.Rand.Bool(13 / (13 + pAtt)))
+                                exponent /= 2.1;
+                            else if (hive && Game.Rand.Bool(pAtt / (16.9 + pAtt)))
+                                exponent *= 2.6;
+
+                            if (hive && pAtt > 0)
+                                exponent *= 1 + Math.PI * piece.Game.Victory / (double)Game.POINTS_TO_WIN;
+
                             defWeight = Math.Pow(defWeight, exponent);
                         }
                     }
@@ -542,9 +553,9 @@ namespace ClassLibrary1
             if (moveTo.Piece is Portal portal)
             {
                 Alien combine = null;
-                var ported = movable?.Port(portal, out combine);
+                var ported = movable?.Port(portal, out combine, combineCost);
                 if (ported.HasValue && ported.Value && combine != null)
-                    Combine(combine);
+                    Combine(combine, 1.5);
             }
             else if (orig != moveTo)
             {
@@ -652,15 +663,11 @@ namespace ClassLibrary1
                 var adj = alien.Tile.GetAdjacentTiles().Select(t => t.Piece as Alien).Where(a => a != null && a != alien && !a.Tile.Visible);
                 if (adj.Any())
                     Combine(Game.Rand.SelectValue(adj));
-                else
-                    ;
             }
-            void Combine(Alien other)
+            void Combine(Alien other, double mult = 1)
             {
-                if (game.Enemy.Research.HasType(Research.Type.CombineMechs) && alien.Cost + other.Cost < Game.Rand.DoubleFull(combineCost))
-                    other.Combine(alien); //reversed for portal combine
-                else
-                    ;
+                if (game.Enemy.Research.HasType(Research.Type.CombineMechs) && alien.Cost + other.Cost < Game.Rand.DoubleFull(Game.Rand.Range(1, mult) * combineCost))
+                    other.Combine(alien); //reversed for portal combine 
             }
 
             return allTargets;
@@ -692,7 +699,7 @@ namespace ClassLibrary1
             || a.AttackCur + Game.Rand.RangeInt(0, Game.Rand.Round(a.Reload * (a.Type == CombatTypes.AttackType.Energy ? 2 : 1))) > a.AttackMax;
         private static double DefWeight(IKillable k) => k?.CurDefenseValue ?? 0;
 
-        private static double GetKillWeight(IKillable killable, double avgHp, AIState? state, IKillable target)
+        private static double GetKillWeight(IKillable killable, double avgHp, AIState? state, double? morale, IKillable target)
         {
             bool inFight = state == AIState.Fight;
             double attacks = 1, repair = 1;

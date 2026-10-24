@@ -163,8 +163,8 @@ namespace WinFormsApp1
             };
 
             Dictionary<Type, double[]> income = Program.Game.Player.GetIncomeDetails();
-            foreach (var pair in income.OrderByDescending(p => p.Value.Sum()))
-                data.Rows.Add(pair.Key.Name, pair.Value[0], pair.Value[1].ToString("0.0"), pair.Value[2].ToString("0.0"),
+            foreach (var pair in income.OrderByDescending(p => p.Key == typeof(string) ? double.MinValue : p.Value.Sum()))
+                data.Rows.Add(pair.Key == typeof(string) ? "(other)" : pair.Key?.Name ?? "Other", pair.Value[0], pair.Value[1].ToString("0.0"), pair.Value[2].ToString("0.0"),
                     pair.Value[3].ToString("0.0"), pair.Value[4].ToString("0.0"), pair.Value[5].ToString("0.0"), pair.Value[6].ToString("0.0"));
 
             DgvForm.ShowData("Resources per Turn", data);

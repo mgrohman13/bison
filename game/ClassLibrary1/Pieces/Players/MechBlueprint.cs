@@ -135,6 +135,21 @@ namespace ClassLibrary1.Pieces.Players
 
             energy = total * energyPct;
             mass = (total - energy) / consts.EnergyMassRatio;
+
+            foreach (var k in killable)
+                if (k.Type != DefenseType.Hits)
+                {
+                    double value = Consts.StatValue(CombatTypes.GetStartCur(k.Type, k.Defense));
+                    value *= CombatTypes.GetRegenCostMult(consts, k.Type, true, out bool isMass);
+                    //doesn't affect upgrades, so randomly don't always add full value
+                    value = Game.Rand.DoubleHalf(value);
+                    if (isMass)
+                        mass += value;
+                    else
+                        energy += value;
+                }
+            energy += attacker.Sum(a =>
+                Game.Rand.DoubleHalf(Consts.StatValue(CombatTypes.GetStartCur(a.Type, a.Attack)) * consts.EnergyPerAttack));
         }
 
         private static double BaseAttCost(CombatTypes combatTypes, IAttacker.Values a) =>
@@ -739,18 +754,17 @@ namespace ClassLibrary1.Pieces.Players
                 maxTotal = research.GetMaxCost();
                 if (upgrade != null)
                 {
-                    //avg??
-                    minTotal = Math.Max(minTotal, Game.Rand.Round(upgrade.TotalCost() * 0.65));
-                    maxTotal = Math.Min(maxTotal, Game.Rand.Round(upgrade.TotalCost() * 1.69));
+                    minTotal = Game.Rand.RangeInt(minTotal, Game.Rand.Round(upgrade.TotalCost() * game.Consts.BPUpgCostMin));
+                    maxTotal = Game.Rand.RangeInt(maxTotal, Game.Rand.Round(upgrade.TotalCost() * game.Consts.BPUpgCostMax));
                 }
                 if (researching != Type.Mech)
                 {
-                    const double dev = .26, oe = .091;
-                    minTotal = Game.Rand.GaussianOEInt(minTotal, dev, oe, 520);
+                    const double dev = .26, oe = .13;
+                    minTotal = Game.Rand.GaussianOEInt(minTotal + game.Consts.MinCostMin, dev, oe, game.Consts.MinCostMin);
                     if (maxTotal > minTotal)
                         maxTotal = Game.Rand.GaussianOEInt(maxTotal, dev, oe, minTotal);
                     else
-                        maxTotal = Game.Rand.Round(minTotal * Game.Rand.Range(1, 1 + Game.Rand.Weighted(.13)));
+                        maxTotal = Game.Rand.Round(minTotal * Game.Rand.Range(1, 1 + Game.Rand.Weighted(maxTotal * .21 / (minTotal + maxTotal))));
                 }
             }
 
@@ -825,10 +839,16 @@ namespace ClassLibrary1.Pieces.Players
                     }
 
                     //offsets
-                    vision -= 1;
-                    moveInc -= 1;
-                    moveMax -= 2;
-                    moveLimit -= 3;
+
+                    double MoveOffset() => 1 + Game.Rand.DoubleFull(2);
+                    double o = MoveOffset();
+                    moveInc -= o;
+                    o += MoveOffset();
+                    moveMax -= o;
+                    o += MoveOffset();
+                    moveLimit -= o;
+
+                    vision -= Game.Rand.DoubleFull(1);
                     def = [.. def.Select(d => d - 2)];
                     att = [.. att.Select(a => a - 1)];
                     reload = [.. reload.Select(r => r - 1)];
@@ -939,14 +959,15 @@ namespace ClassLibrary1.Pieces.Players
             bool isVision = research.GetType() == Type.MechVision;
             ModValues(isVision, 1.7, ref avg, ref dev, ref oe);
             avg *= research.GetMult(Type.MechVision, Blueprint_Vision_Pow);
-            if (isVision)
-                avg += 1.3;
-            return Game.Rand.GaussianOE(avg, dev, oe, isVision ? Game.Rand.Round(Math.Sqrt(avg) + avgVision) : 1);
+            avg += Game.Rand.DoubleFull(isVision ? 5.2 : 1.3);
+            double vision = Game.Rand.GaussianOE(avg, dev, oe, isVision ? Game.Rand.Round(Math.Sqrt(avg) + avgVision) : 1);
+            vision = Math.Pow(vision, .91);
+            return vision;
         }
         private static double GenResilience(IResearch research)
         {
             bool isResilience = research.GetType() == Type.MechResilience;
-            return GenResilience(isResilience ? .5 : .39, isResilience ? .13 : .26,
+            return GenResilience(isResilience ? .5 : .26, isResilience ? .13 : .26,
                 Math.Pow(research.GetMult(Type.MechResilience, 1) + (isResilience ? .52 : 0),
                     isResilience ? .5 : .2));
         }
@@ -958,7 +979,7 @@ namespace ClassLibrary1.Pieces.Players
             avg *= 1 - weightPct;
             double w = 0;
             if (max > 0)
-                Game.Rand.Weighted(max, weight);
+                w = Game.Rand.Weighted(max, weight);
             return Consts.GetPct(Game.Rand.GaussianCapped(avg, dev) + w, pow);
         }
         private static ReadOnlyCollection<IKillable.Values> GenKillable(IResearch research)
@@ -1186,6 +1207,7 @@ namespace ClassLibrary1.Pieces.Players
             double move = Game.Rand.GaussianOE(avg, dev, oe, cap);
             int MinMax() => (int)Math.Ceiling(move) + 1;
             int max = Game.Rand.GaussianOEInt(1 + move * 2, dev * 2.6, oe * 1.3, MinMax());
+            max = MinMax() + Game.Rand.Round(Math.Pow(Game.Rand.DoubleFull() + max - MinMax(), .91));
             int limit = Game.Rand.GaussianOEInt(1 + move + max, dev * 2.6, oe * 2.6, max + (int)move);
 
             IMovable.Values movable = new(move, max, limit);
@@ -1227,7 +1249,7 @@ namespace ClassLibrary1.Pieces.Players
 
         public int CompareTo(MechBlueprint other)
         {
-            int sign = this.ResearchLevel - other.ResearchLevel;
+            int sign = this.ResearchLevel.CompareTo(other.ResearchLevel);
             if (sign == 0)
                 sign = this.BlueprintNum.CompareTo(other.BlueprintNum);
             return sign;

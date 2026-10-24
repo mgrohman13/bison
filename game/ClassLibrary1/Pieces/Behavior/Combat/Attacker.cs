@@ -59,7 +59,7 @@ namespace ClassLibrary1.Pieces.Behavior.Combat
                 energy += Consts.StatValue(cur.AttackCur) * Piece.Game.Consts.EnergyPerAttack;
             }
             if (setCur == null)
-                Piece.Side.AddResources(energy);
+                Game.AddOrBalancePlayer(Piece.Side, energy);
 
             for (int a = 0; a < attacks.Length; a++)
             {

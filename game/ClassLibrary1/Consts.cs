@@ -17,8 +17,8 @@ namespace ClassLibrary1
         internal const double MAX_ROUND = MTRandom.DOUBLE_DIV / MTRandom.DOUBLE_DIV_1;
 
         //internal readonly double Scale;
-        internal readonly double PathMinSeparation, PathWidth, PathDev, PathWidthMin, EnforcePathDist, FeatureDist, FeatureMin, NoiseDistance;
-        internal readonly double CaveDistance, CaveDev, CaveOE, CaveMinDist, CaveSize, CavePathWidth;
+        internal readonly double PathMinSeparation, PathWidth, PathWidthMin, EnforcePathDist, FeatureDist, FeatureMin, NoiseDistance;
+        internal readonly double CaveDistance, CaveMinDist, CaveSize, CavePathWidth;
         internal readonly double TreasureDiv;
 
         public readonly double ElevationDensity, ElevationMaxEffectDist, ElevationHeight;
@@ -42,13 +42,14 @@ namespace ClassLibrary1
         internal readonly double DroneCost, DroneMassCostMult, DroneRefund;
 
         internal readonly double ResourceAvgDist, ResourceDistAdd, ResourceDistDiv, ResourceDistPow, ResourceSustainValuePow,
-            ExtractTurns, ExtractPow, ExtractSustainPow, ExtractorSustainCostPow, ExtractorResilienceCostPow, ExtractorHitsPow, ResourceDev, ResourceOE, FoundationAmt;
+            ExtractTurns, ExtractPow, ExtractSustainPow, ExtractorSustainCostPow, ExtractorResilienceCostPow, ExtractorHitsPow, FoundationAmt;
 
         internal readonly double PoolArtifact, PoolFoundation, PoolBiomass, PoolMetal;
         internal readonly double BiomassEnergyInc, BiomassSustain, BiomassResearchDiv, BiomassResearchPow,
             MetalMassInc, MetalSustain, MetalEnergyUpkDiv, ArtifactResearchInc, ArtifactSustain, ArtifactMassIncDiv, ArtifactEnergyUpkMult;
         internal readonly double ExtractorCostPow, ExtractorResilience, BiomassExtractorEnergyCost, BiomassExtractorMassCost,
             MetalExtractorEnergyCost, MetalExtractorMassCost, ArtifactExtractorEnergyCost, ArtifactExtractorMassCost;
+        internal readonly double ResearchNextMult, ResearchNextAdd, ResearchNextPow;
 
         internal readonly double GeneratorEnergyInc, GeneratorResearchUpk, GeneratorEnergyCost, GeneratorMassCost;
 
@@ -58,6 +59,10 @@ namespace ClassLibrary1
         internal readonly double EnergyPerMove, EnergyPerAttack, EnergyPerShield, MassPerArmor, RegenCostPassiveDiv;
 
         internal readonly double MechCostMult, MechCostPow, EnergyMassRatio, TurretCost;
+
+        internal readonly int MinCostMin, MaxCostEnemyAddtl, MaxCostPlayerAddtl;
+        internal readonly double MinCostPlayerAdd, MinCostPlayerPow, MaxCostPlayerAdd, MaxCostPlayerPow,
+            MinCostEnemyAdd, MinCostEnemyPow, MaxCostEnemyAdd, MaxCostEnemyPow, BPUpgCostMin, BPUpgCostMax;
 
         internal readonly double CostAttMoveDiv, CostAttMovePow, CostVisionAdd, CostVisionMult, CostResilienceHitsPow, // CostResilienceHitsMult,
             CostReloadPow, CostResiliencePow, CostRangePow, CostMoveAdd, CostMoveMult, CostMovePow, CostStatsMult;
@@ -84,8 +89,11 @@ namespace ClassLibrary1
             BurnMassPerEnergy = 2;
             MassForScrapResearch = 5; //inverted value from the other two
 
+            double researchFactor = 780 * Math.E;
+            ResearchFactor = Rand(researchFactor, div: 4, cap: .91);
             EnergyMassRatio = RandCap(1.69, div: 5, cap: 1);
-            MassPerResearchConversion = Rand(MassForScrapResearch * Math.Sqrt(EnergyPerFabricateMass * BurnMassPerEnergy), div: 4, cap: .91);
+            researchFactor = Math.Sqrt(researchFactor / ResearchFactor);
+            MassPerResearchConversion = Rand(researchFactor * MassForScrapResearch * Math.Sqrt(EnergyPerFabricateMass * BurnMassPerEnergy), div: 4, cap: .91);
 
             BaseConstructorUpkeep = 3;
             BaseDroneUpkeep = 2;
@@ -97,30 +105,42 @@ namespace ClassLibrary1
             MassPerArmor = EnergyPerShield / 2.0;
             RegenCostPassiveDiv = 2;
 
-            //bal w/ each other 
-            MechCostMult = Rand(5.2, div: 2, cap: .52); //6.5
-            MechCostPow = Rand(.65, div: 3, cap: .65);
-            //13000^.65*5.2=2455.1 /2.69= 912.7
-            //16900^.65*5.2=2911.6 /2.69=1082.4
+            MechCostPow = Rand(.65, div: 3, cap: .78);
+            double mechCostMult = 1040 * (1 + EnergyMassRatio) / Math.Pow(13000, MechCostPow);
+            MechCostMult = Rand(mechCostMult, div: 2, cap: .65);  //5.9254650421087161434493828642391 
+            mechCostMult = Math.Sqrt(MechCostMult / mechCostMult);
 
-            ResearchFactor = Rand(780 * Math.E, div: 4, cap: .91);
+            MinCostMin = Game.Rand.Round(Rand(390));
+
+            MinCostPlayerAdd = Rand(.91 * ResearchFactor, div: 2, cap: .52);
+            MaxCostPlayerAdd = Rand(1.69 * ResearchFactor, div: 2, cap: .52);
+            MinCostEnemyAdd = Rand(1.3 * ResearchFactor, div: 2, cap: .52);
+            MaxCostEnemyAdd = Rand(.39 * ResearchFactor, div: 2, cap: .52);
+
+            MinCostPlayerPow = Rand(.78 * mechCostMult, div: 3);
+            MaxCostPlayerPow = RandCap(.91 * mechCostMult, div: 3, cap: MinCostPlayerPow);
+            MinCostEnemyPow = Rand(.65 * mechCostMult, div: 3);
+            MaxCostEnemyPow = RandCap(1.04 * mechCostMult, div: 3, cap: MinCostEnemyPow);
+
+            double GetMaxCostAddtl(double minAdd, double minPow, double maxAdd, double maxPow) =>
+                13 + MinCostMin + Math.Max(-MinCostMin, Math.Pow(minAdd, minPow) - Math.Pow(maxAdd, maxPow));
+            double maxCostAddtl = GetMaxCostAddtl(MinCostPlayerAdd, MinCostPlayerPow, MaxCostPlayerAdd, MaxCostPlayerPow);
+            MaxCostPlayerAddtl = Game.Rand.Round(Rand(maxCostAddtl));
+            maxCostAddtl = GetMaxCostAddtl(MinCostEnemyAdd, MinCostEnemyPow, MaxCostEnemyAdd, MaxCostEnemyPow);
+            MaxCostEnemyAddtl = Game.Rand.Round(Rand(maxCostAddtl));
+
+            BPUpgCostMin = Rand(.52);
+            BPUpgCostMax = RandCap(2, Game.Rand.Range(1, BPUpgCostMin));
+
             CombineResearchBuffer = Rand(ResearchFactor, cap: .78);
-            TurretCost = Rand(1.17, div: 3, cap: .91);
-
-            //rand min/max costs
-            //mech
-            //public int GetMinCost() => Game.Rand.Round(Math.Pow(GetTotalLevel() + 2.6 * Game.Consts.ResearchFactor, 0.78));
-            //public int GetMaxCost() => Game.Rand.Round(Math.Pow(GetTotalLevel() + 1.69 * Game.Consts.ResearchFactor, 0.91));
-            //alien
-            //public int GetMinCost() => Game.Rand.Round(Math.Pow(TotResearch + 7.8 * Game.Consts.ResearchFactor, 0.65));
-            //public int GetMaxCost() => Game.Rand.Round(Math.Pow(TotResearch + .39 * Game.Consts.ResearchFactor, 1.04)) + 390;
+            TurretCost = Rand(1.3 / Math.Max(1 / mechCostMult, Math.Sqrt(mechCostMult)), div: 3, cap: .91);
 
             CostAttMoveDiv = Rand(3.9, div: 2, cap: .52);
             CostAttMovePow = Rand(.21, div: 3, cap: .65);
             CostVisionAdd = Rand(6.5, cap: .39);
             CostVisionMult = Rand(3.9, div: 2, cap: .52);
             //CostResilienceHitsMult = Rand(.78, div: 2, cap: .52);
-            CostReloadPow = RandCap(1.3, div: 3, cap: 1);
+            CostReloadPow = RandCap(1.69, div: 3, cap: 1);
             CostResiliencePow = Rand(.104, div: 3, cap: .78);
             CostResilienceHitsPow = RandCap(.21 / CostResiliencePow, div: 4, cap: 1);
             CostRangePow = RandCap(1.13, div: 4, cap: 1);
@@ -129,52 +149,63 @@ namespace ClassLibrary1
             CostMovePow = RandCap(1.5, div: 4, cap: 1.3);
             CostStatsMult = Rand(2.1, div: 2, cap: .52);
 
-            DisbandValue = Rand(.26, div: 4, cap: .78);
-            RepairCost = Rand(.169, div: 5, cap: .91);
-            PassiveRepairCost = Rand(.91 * RepairCost, div: 4, cap: .91);
-            EnergyRepairDiv = RandCap(1.3 * EnergyMassRatio, div: 4, cap: EnergyMassRatio);
             AutoRepair = 1;
-            UpgRefundValue = Rand(.78, div: 3, cap: .78);
 
-            double Scale = Rand(Math.E * .21, div: 4, cap: .78);
+            //swap UpgRefundValue<->DisbandValue and RepairCost<->PassiveRepairCost dependencies?
+            double upgRefund = .78;
+            UpgRefundValue = Rand(upgRefund, div: 3, cap: .78);
+            upgRefund = Math.Sqrt(upgRefund / UpgRefundValue);
+            double a = .26 * upgRefund;
+            DisbandValue = Rand(a, div: 4, cap: .78);
+            a = .169 * Math.Sqrt(DisbandValue / a / upgRefund);
+            RepairCost = Rand(a, div: 5, cap: .91);
+            a = Math.Sqrt(a / RepairCost);
+            double passive = .91 * RepairCost * a;
+            PassiveRepairCost = Rand(passive, div: 4, cap: .91);
+            a = Math.Sqrt(PassiveRepairCost / passive / a);
+            EnergyRepairDiv = Rand(EnergyMassRatio / 1.3 * a, div: 4, cap: .78);
 
-            CaveMinDist = Rand(Scale * 91);
-            CaveDistance = RandCap(Scale * 210, div: 3, cap: CaveMinDist);
-            CaveDev = Rand(.13);
-            CaveOE = Rand(.13);
-            CaveSize = Rand(Scale * 13);
-            CavePathWidth = Rand(Scale * 6.5);
+            const double scaleAvg = Math.E * .21;
+            double scale = Rand(scaleAvg, div: 4, cap: .78);
+
+            CaveMinDist = Rand(scale * 91);
+            CaveDistance = RandCap(scale * 210, div: 3, cap: CaveMinDist);
+
+            CaveSize = Rand(scale * 13);
+            CavePathWidth = Rand(scale * 6.5);
             //CaveDistPow = Rand(1.13);
 
             PathWidthMin = Rand(Math.E, div: 2, cap: .65);
-            PathWidth = RandCap(Scale * 16.9, div: 3, cap: PathWidthMin);
-            PathDev = Rand(.21);
-            PathMinSeparation = Rand(Scale * Math.PI * 1.3);
+            PathWidth = RandCap(scale * 16.9, div: 3, cap: PathWidthMin);
+            PathMinSeparation = Rand(scale * Math.PI * 1.3);
             EnforcePathDist = RandCap(Math.Sqrt(5), cap: 1);
-            FeatureDist = Rand(Scale * 260, div: 2);
+            FeatureDist = Rand(scale * 260, div: 2);
             FeatureMin = Rand(FeatureDist / Math.PI);
-            NoiseDistance = RandCap(CaveDistance / Math.Sqrt(Scale), cap: FeatureMin);
+            NoiseDistance = RandCap(CaveDistance / Math.Sqrt(scale), cap: FeatureMin);
             //ShapesDistance = Rand(CaveDistance * Math.PI);
 
-            TreasureDiv = Rand(Scale * 13, div: 3, cap: .78);
+            double treasure = scaleAvg * 13;
+            TreasureDiv = Rand(treasure * Math.Sqrt(scale / scaleAvg), div: 3, cap: .78);
             //IslandVisionMult = 6.5;
-            ExploreForResearch = Game.Rand.Round(Rand(39, div: 3, cap: .65));
+            ExploreForResearch = Game.Rand.Round(RandCap(5 + 26 * treasure / TreasureDiv, div: 3, cap: 5));
             //TreasureSpacingChance = .5;
 
-            ElevationDensity = Rand(Scale * 26, div: 2);
-            ElevationMaxEffectDist = Rand(Math.Sqrt(Scale) * 39);
+            ElevationDensity = Rand(scale * 26, div: 2);
+            ElevationMaxEffectDist = Rand(Math.Sqrt(scale) * 39);
             ElevationHeight = Rand(Island.HEIGHT, div: 2, cap: .52);
 
-            DifficultySetting = Rand(Math.E / Math.PI, div: 5, cap: .91);
+            //TODO: continue balancing 
+            const double difficulty = Math.E / Math.PI;
+            DifficultySetting = Rand(difficulty, div: 5, cap: .91);
             ExploreEnergy = Rand(2600, div: 4, cap: .78);
             EnemyStartEnergy = Rand(6500, div: 2, cap: .52);
             EnemyIncomeMatchFactor = Rand(5200, div: 4, cap: .78);
-            EnemyEnergy = Rand(65, div: 3, cap: .65);
+            EnemyEnergy = Rand(91, div: 3, cap: .65);
             EnemyEnergyRampTurns = Rand(39, div: 2, cap: .52);
             EnemyUnlockTurns = Rand(210, div: 2, cap: .65);
-            EnemyTreasureMatch = Rand(.65 * Math.Sqrt(DifficultySetting), div: 2, cap: .52);
-            EnergyBalanceMult = RandCap(2.1, div: 3, cap: 1);
-            DifficultyIncTurns = Rand(91 / Math.Sqrt(DifficultySetting), div: 4, cap: .91);
+            EnemyTreasureMatch = Rand(.65 * Math.Sqrt(difficulty), div: 2, cap: .52);
+            EnergyBalanceMult = RandCap(1.69, div: 3, cap: 1);
+            DifficultyIncTurns = Rand(91 / Math.Sqrt(difficulty), div: 4, cap: .91);
             EnemyResearchAdjust = Rand(1.0 / 16.9, div: 2, cap: .39);
 
             DifficultyEnergyPow = Rand(.91, div: 4, cap: .78);
@@ -187,15 +218,15 @@ namespace ClassLibrary1
             SpawnTurnDiv = Rand(21, div: 2, cap: .52); //lower?  
             SpawnNeg = Rand(.26);
 
-            PortalSpawnTime = Rand(26, div: 3);
-            SpawnStrMult = Rand(1.69, div: 4, cap: .65);
+            PortalSpawnTime = Rand(39, div: 3);
+            SpawnStrMult = Rand(1.3, div: 4, cap: .65);
             PortalCost = Rand(9.1, div: 3, cap: .65);
             PortalExitDef = Rand(390);
             PortalEntranceDef = Rand(169);
             PortalDecayRate = Rand(16.9, div: 3, cap: .52);
             PortalRewardPct = Rand(.39, div: 3, cap: .65);
             PortalLoan = Rand(3.9);
-            PortalMinDist = Rand(Math.Sqrt(Scale) * 78, div: 2, cap: .78);
+            PortalMinDist = Rand(Math.Sqrt(scale) * 78, div: 2, cap: .78);
             PortalIncomeDiv = Rand(3.9, div: 2, cap: .13);
 
             MoveDev = Rand(.013);
@@ -216,13 +247,11 @@ namespace ClassLibrary1
             DroneMassCostMult = RandCap(1.69, div: 3, cap: 1);
             DroneRefund = Rand(.65, div: 2, cap: .52);
 
-            ResourceAvgDist = Rand(Math.Sqrt(Scale) * 16.9, div: 4, cap: .91);
+            ResourceAvgDist = Rand(13, div: 4, cap: .91);
             ResourceDistAdd = Rand(21);
             ResourceDistDiv = Rand(65);
             ResourceDistPow = Rand(.52);
             ResourceSustainValuePow = Rand(.26, div: 2);
-            ResourceDev = Rand(.21, cap: .78);
-            ResourceOE = Rand(.26, cap: .65);
             ExtractTurns = Rand(78, div: 5, cap: .91); //0.98717948717948717948717948717949
             ExtractSustainPow = Rand(.26, div: 3, cap: .65);
             ExtractorSustainCostPow = Rand(.65, div: 2, cap: .52);
@@ -238,7 +267,7 @@ namespace ClassLibrary1
             FoundationAmt = RandCap(foundation, div: 3, cap: 1);
 
             const double artifactValue = 6.5;
-            double artifact = Math.E;
+            double artifact = Math.E / 1.3;
             PoolArtifact = Rand(artifact, div: 1, cap: .52);
             artifact = artifactValue * Math.Sqrt(artifact / PoolArtifact);
             ArtifactResearchInc = Rand(artifact, div: 2, cap: .65);
@@ -264,14 +293,28 @@ namespace ClassLibrary1
             MetalExtractorMassCost = Rand(500 * metal, div: 3, cap: .78);
             MetalExtractorEnergyCost = RandCap(650 * metal, div: 4, cap: MetalExtractorMassCost);
 
-            BiomassSustain = Rand(.78, div: 3);
-            BiomassResearchDiv = Rand(10, div: 3, cap: .65);
-            BiomassResearchPow = Rand(1 / 3.0, div: 4, cap: .78);
-            MetalSustain = Rand(1, div: 3);
-            MetalEnergyUpkDiv = 4;
-            ArtifactSustain = Rand(1.3, div: 3);
+            artifact *= PoolArtifact;
+            biomass *= PoolBiomass;
+            metal *= PoolMetal;
+            double resourceAvg = (artifact + biomass + metal) / 3;
+
+            artifact = Math.Sqrt(resourceAvg / artifact);
+            ArtifactSustain = Rand(artifact * .91, div: 3);
             ArtifactMassIncDiv = Rand(2 / 3.0, div: 2, cap: .52);
             ArtifactEnergyUpkMult = 2.5;
+            biomass = Math.Sqrt(resourceAvg / biomass);
+            BiomassSustain = Rand(biomass * .78, div: 3);
+            BiomassResearchDiv = Rand(10, div: 3, cap: .65);
+            BiomassResearchPow = Rand(1 / 3.0, div: 4, cap: .78);
+            metal = Math.Sqrt(resourceAvg / metal);
+            MetalSustain = Rand(metal * 1.3, div: 3);
+            MetalEnergyUpkDiv = 4;
+
+            //TODO: make slightly higher, balance with artifacts
+            ResearchNextMult = Rand(.91, div: 4, cap: .78); //was .78
+            ResearchNextAdd = Rand(390, div: 4, cap: .78);
+            ResearchNextPow = Rand(.65, div: 4, cap: .78);
+            //internal static double GetNext(Consts consts, double v) => Math.Pow(v * consts.ResearchNextMult + consts.ResearchNextAdd, consts.ResearchNextPow);
 
             ExtractorCostPow = Rand(1.13, div: 4, cap: .78);
             ExtractorResilience = Rand(.3, div: 2, cap: .39);
@@ -281,10 +324,10 @@ namespace ClassLibrary1
             GeneratorEnergyCost = 280;
             GeneratorMassCost = 450;
 
-            MissileHitRefundPct = Rand(.78, div: 3, cap: .52);
-            MissileCostMult = Rand((1 - MissileHitRefundPct) / 2.6, div: 4, cap: .65);
+            MissileHitRefundPct = Rand(.78, div: 3, cap: .78);
+            MissileCostMult = Rand((1 - MissileHitRefundPct) / 2.1, div: 4, cap: .65);
             MissileEnergyCostRatio = Rand(2.0 / (3 * EnergyMassRatio + 2), div: 2);
-            MissileScrapRefund = Rand((1 - MissileHitRefundPct) * .91, div: 3, cap: .91);
+            MissileScrapRefund = Rand((1 - MissileHitRefundPct) * .91 + MissileHitRefundPct * DisbandValue, div: 3, cap: .91);
             MissileAttImmobileMult = Rand((1 / Math.Sqrt(5)), div: 4, cap: .78);
             MissileAttMaxMult = RandCap(Math.Sqrt(2), div: 4, cap: 1);
 
@@ -314,7 +357,7 @@ namespace ClassLibrary1
             Math.Pow(MoveValue(movable?.MoveInc ?? 0, movable?.MoveMax ?? 0, movable?.MoveLimit ?? 0), CostMovePow);
         internal double MoveValue(double moveInc, double moveMax, double moveLimit)
         {
-            double move = MoveIncCost * moveInc / 1.0 + MoveMaxCost * moveMax / 2.1 + MoveLimitCost * moveLimit / 5.2;
+            double move = MoveIncCost * moveInc / 1.0 + MoveMaxCost * moveMax / 2.0 + MoveLimitCost * moveLimit / 5.0;
             move /= MoveIncCost + MoveMaxCost + MoveLimitCost;
             return move;
         }
@@ -334,9 +377,9 @@ namespace ClassLibrary1
         internal static int IncomeRounding(double avg)
         {
             const int divMult = 5;
-            int div = 1 + Game.Rand.OEInt(.52);
+            int div = 1 + Game.Rand.OEInt(1 / 2.0);
             if (Game.Rand.Bool())
-                div = Game.Rand.WeightedInt(div * divMult, 1 - .21 / Math.Sqrt(div * divMult));
+                div = Game.Rand.WeightedInt(div * divMult, 1 - 1.0 / divMult / Math.Sqrt(div * divMult));
             else
                 div = Game.Rand.RangeInt(0, div) * divMult;
             if (div < 1)

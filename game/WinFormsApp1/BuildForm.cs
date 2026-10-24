@@ -542,7 +542,7 @@ namespace WinFormsApp1
                 }
             }
 
-            public string Upgraded => Blueprint?.UpgradeFrom?.ToString() ?? string.Join(", ", Blueprint?.ComboFrom ?? []);
+            public string Upgraded => Blueprint?.UpgradeFrom?.ToString() ?? string.Join(" + ", Blueprint?.ComboFrom ?? []);
             public int? Research => IBlueprint?.ResearchLevel;
             public double Resilience => resilience;
             public string Vision => Info.FormatDown(IBlueprint?.Vision);
@@ -557,9 +557,10 @@ namespace WinFormsApp1
 
             public string Build
             {
-                get => Mech != null ? "COMBINE" : Program.Game.Player.Has(Energy, Mass)
-                    && !(Builder is IBuilder.IBuildGenerator && Value.StartsWith('-'))
-                    && !(Turret != null && Builder == null)
+                get => Mech != null ? "COMBINE"
+                    : Program.Game.Player.Has(Energy, Mass)
+                        && !Value.StartsWith('-')
+                        && !(Turret != null && Builder == null)
                     ? "BUILD" : "";
                 set => DataGridView1.Invalidate();
             }

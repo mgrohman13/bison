@@ -37,7 +37,7 @@ namespace ClassLibrary1.Map
             {
                 Angle = angle;
 
-                Width = Game.Rand.GaussianCapped(consts.PathWidth, consts.PathDev, consts.PathWidthMin);
+                Width = Game.Rand.GaussianCapped(consts.PathWidth, .13, consts.PathWidthMin);
 
                 double GetCoord() => Game.Rand.Gaussian((Width + consts.PathWidth) / 2.0);
                 Start = new(GetCoord(), GetCoord());

@@ -21,6 +21,7 @@ namespace ClassLibrary1.Pieces.Terrain
 
         internal static Treasure NewTreasure(Tile tile, double? value = null)
         {
+            //TODO: no auto-collect
             Treasure obj = new(tile, value);
             tile.Map.Game.AddPiece(obj);
             if (tile.GetAdjacentTiles().Any(t => t.Piece is PlayerPiece))
@@ -80,8 +81,9 @@ namespace ClassLibrary1.Pieces.Terrain
             //return research * ConvertResearch;
 
             int add = Game.Rand.Round(value / ConvertResearch());
-            var type = Game.Player.Research.AddResearch(add);
-            RaiseCollectEvent(tile, $"Research: {add}", type.HasValue);
+            //var type =
+            Game.Player.AddResearch(add);
+            RaiseCollectEvent(tile, $"Research: {add}");//, type.HasValue);
             return add * ConvertResearch();
         }
         private double NewResource(Tile tile, double value)
@@ -108,7 +110,7 @@ namespace ClassLibrary1.Pieces.Terrain
 
             Research research = Game.Player.Research;
             double totalLevel = research.GetTotalLevel();
-            totalLevel += ClassLibrary1.Research.GetNext(totalLevel) / 2.0 + value;
+            totalLevel += ClassLibrary1.Research.GetNext(tile.Map.Game.Consts, totalLevel) / 2.0 + value;
             int researchLevel = Game.Rand.RangeInt(Game.Rand.Round(research.GetBlueprintLevel() + value),
                 Game.Rand.Round(totalLevel + value));
             double researchCost = (researchLevel - totalLevel) * Math.Sqrt(convert);
