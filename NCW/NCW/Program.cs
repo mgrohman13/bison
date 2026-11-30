@@ -453,7 +453,7 @@ namespace NCWMap
             {
                 value = 0;
                 return tile != null && tile.Inf != null && int.TryParse(tile.Inf[1], out value);
-            };
+            }
 
             string TileLoc() => Loc(tile);
             static string Loc(Tile tile) => $" ({tile.X},{tile.Y})";
@@ -553,14 +553,26 @@ namespace NCWMap
 
         private static void CreateCitySpots()
         {
-            //each sector gets a city spot
-            foreach (Point sector in Random.Iterate(3, 3))
+            int count = Random.RangeInt(3, 6) + Random.RangeInt(3, 6);
+            if (count == 6)
+                count = Random.RangeInt(9, 8);
+            else if (count == 12)
+                count = Random.RangeInt(9, 10);
+
+            Log("Relics: " + count);
+
+            int placed = 0;
+            //each sector gets a city spot first
+            foreach (Point sector in Random.Iterate(3, 3).Concat(Random.Iterate(3, 3)))
             {
                 Tile tile;
                 do
                     tile = GetSectorTile(sector.X, sector.Y);
                 while (tile.Inf != null);
                 tile.Inf = new[] { "CTY", null };
+
+                if (++placed == count)
+                    break;
             }
         }
 

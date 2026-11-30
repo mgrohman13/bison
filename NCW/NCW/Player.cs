@@ -1,4 +1,5 @@
-﻿using System;
+﻿using NCWMap.Properties;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -18,6 +19,7 @@ namespace NCWMap
 
         public Player(string name, Tile tile, int order, int add)
         {
+            Program.Log("Player: " + name);
             this.Name = name;
             this.Tile = tile;
             this.Unit = null;
@@ -155,7 +157,7 @@ namespace NCWMap
             var types = Program.Random.Iterate(3);
             if (Program.Random.Bool() && types.All(GetPlayerExtra))
             {
-                int inc = Program.Random.RangeInt(0, 3);
+                int inc = Program.Random.RangeInt(1, 3);
 
                 relic += inc;
                 //cost 4 resources per relic
