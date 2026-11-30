@@ -30,7 +30,7 @@ namespace ClassLibrary1.Pieces
         public bool IsPlayer => Side?.IsPlayer ?? false;
         public bool IsEnemy => Side?.IsEnemy ?? false;
 
-        protected virtual bool DropsTreasure => false;
+        //protected virtual bool DropsTreasure => false;
 
         internal Piece(Side side, Tile tile)
         {
@@ -75,6 +75,8 @@ namespace ClassLibrary1.Pieces
 
         protected static void Combine(MechBlueprint result, IKillable k1, IKillable k2, IAttacker a1, IAttacker a2, IMovable m1, IMovable m2)
         {
+            Piece piece = k1.Piece;
+
             List<int> curDef = new(result.Killable.Count);
             var allDefs = k1.Protection.Concat(k2.Protection);
             for (int a = 0; a < result.Killable.Count; a++)
@@ -87,7 +89,14 @@ namespace ClassLibrary1.Pieces
                         / (Consts.StatValue(k1.Hits.DefenseMax) + Consts.StatValue(k2.Hits.DefenseMax)));
                 else
                     avg = allDefs.Where(a => a.Type == type).Sum(a => (double?)Consts.StatValue(a.DefenseCur)) ?? 0;
-                curDef.Add(Game.Rand.Round(Consts.StatValueInverse(avg)));
+                int def = Game.Rand.Round(Consts.StatValueInverse(avg));
+                if (def > k.Defense)
+                {
+                    double cost = Consts.StatValueCost(k.Defense, def, CombatTypes.GetRegenCostMult(piece.Game.Consts, type, true, out bool mass));
+                    Game.AddOrBalancePlayer(piece.Side, mass ? 0 : cost, mass ? cost : 0);
+                    def = k.Defense;
+                }
+                curDef.Add(def);
             }
 
             List<int> curAtt = new(result.Attacker.Count);
@@ -99,7 +108,14 @@ namespace ClassLibrary1.Pieces
                 bool ranged = a.Range > Attack.MELEE_RANGE;
                 double avg = allAtts.Where(a => a.Type == type && ranged == a.Range > Attack.MELEE_RANGE)
                     .Sum(a => (double?)Consts.StatValue(a.AttackCur)) ?? 0;
-                curAtt.Add(Game.Rand.Round(Consts.StatValueInverse(avg)));
+                int att = Game.Rand.Round(Consts.StatValueInverse(avg));
+                if (att > a.Attack)
+                {
+                    double cost = Consts.StatValueCost(a.Attack, att, piece.Game.Consts.EnergyPerAttack);
+                    Game.AddOrBalancePlayer(piece.Side, cost);
+                    att = a.Attack;
+                }
+                curAtt.Add(att);
             }
 
             k1.Upgrade(result.Killable, result.Resilience, true, curDef);
@@ -107,42 +123,46 @@ namespace ClassLibrary1.Pieces
             m1.Upgrade(result.Movable, true, m1.MoveCur + m2.MoveCur);
         }
 
-        internal void Die() => ((IBehavior)this).Die();
+        internal void Die() => this.Die(null);
         double IBehavior.Die()
         {
+            this.Die(null);
+            return 0;
+        }
+        protected void Die(double? disbandEnergy)
+        {
             this.Die(out Tile tile, out double treasure);
+            Die(disbandEnergy, tile, treasure);
+        }
+        protected void Die(double? disbandEnergy, Tile tile, double treasure)
+        {
+            if (disbandEnergy.HasValue)
+                treasure += disbandEnergy.Value;
 
-            if (Side == null)
+            if (Side?.IsPlayer == true)
             {
-                CollectTreasure();
-            }
-            else if (Side is Player && this.DropsTreasure)
-            {
-                if (this is IKillable.IRepairable repairable)
+                double value = DeathDrop();
+                if (!disbandEnergy.HasValue)
                 {
-                    //TODO: consts, rework??
-                    double repairMult = Consts.GetRepairMult(this);
-                    double value = repairable.RepairCost / repairMult;
-                    value *= (1 - repairMult) / 7.8;
-                    treasure += Game.Rand.Weighted(value, 1 / 5.2);
+                    double weight = Game.Consts.RepairableDropValue * Game.Rand.Range(1.3, Math.PI);
+                    value = Game.Rand.Weighted(value / weight, weight);
                 }
-
-                CollectTreasure();
+                treasure += value;
             }
-            else
+
+            if (Side?.IsEnemy == true)
             {
                 Game.Enemy.BalanceEnergy(-treasure);
             }
-
-            void CollectTreasure()//bool canCollect)
+            else
             {
-                int offset = Game.Rand.OEInt(13);
+                int offset = Game.Rand.OEInt(39);
                 double min = Game.Rand.Range(1, 13 + offset);
-                bool Test(double value) => value > Game.Rand.GaussianCapped(39 + offset, .52, min);
+                bool Test(double value) => value > Game.Rand.GaussianCapped(91 + offset, .52, min);
 
                 var adj = tile.GetAdjacentTiles().Where(t => t.Piece == null);
-                double treasureFull = treasure / (1 - Game.Consts.EnemyTreasureMatch);
-                if (adj.Any() && Test(treasureFull))
+                double treasureFull = treasure / Math.Sqrt(1 - Game.Consts.EnemyTreasureMatch);
+                if (adj.Any() && (disbandEnergy.HasValue || Test(treasureFull)))
                 {
                     Tile place = Game.Rand.SelectValue(adj, t =>
                     {
@@ -158,8 +178,18 @@ namespace ClassLibrary1.Pieces
                     Game.Enemy.BalanceEnergy(-treasure);
                 }
             }
+        }
 
-            return 0;
+        internal double DeathDrop()
+        {
+            double value = 0;
+            if (this is IKillable.IRepairable repairable)
+            {
+                double repairMult = Consts.GetRepairMult(this);
+                value = repairable.RepairCost / repairMult;
+                value *= (1 - repairMult) * Game.Consts.RepairableDropValue;
+            }
+            return value;
         }
 
         internal virtual void Die(out Tile tile, out double treasure)
@@ -213,7 +243,7 @@ namespace ClassLibrary1.Pieces
                 behavior.EndTurn(ref energyUpk, ref massUpk);
         }
 
-        //internal double Strength() => Side.Research.GetTotalLevel();
+        public double Str => Strength(Game.Player.Research.ResearchCur);
         internal double Strength(int research, bool includeImmobile = true)
         {
             IAttacker attacker = GetBehavior<IAttacker>();
@@ -225,7 +255,10 @@ namespace ClassLibrary1.Pieces
                 MechBlueprint.CalcCost(Game, researchMult, 0, killable.AllDefenses.Select(d => new IKillable.Values(d)),
                     killable.Resilience, attacker.Attacks.Select(a => new IAttacker.Values(Game.CombatTypes, a)),
                     new IMovable.Values(movable), out double energy, out double mass);
-                return (energy + mass * Game.Consts.EnergyMassRatio) * Consts.GetDamagedValue(killable.Piece, 1, 0);
+                double cur = attacker.Attacks.Sum(a => Consts.StatValue(a.AttackCur)) + killable.CurDefenseValue;
+                double max = attacker.Attacks.Sum(a => Consts.StatValue(a.AttackMax)) + killable.MaxDefenseValue;
+                double mult = Math.Sqrt(cur / max) * Consts.GetDamagedValue(killable.Piece, 1, 0);
+                return (energy + mass * Game.Consts.EnergyMassRatio) * mult;
             }
             return 0;
         }

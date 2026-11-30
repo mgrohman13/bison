@@ -28,7 +28,7 @@ namespace ClassLibrary1
             Dictionary<Tile, double> playerAttacks = GetPlayerAttacks(game);
             Dictionary<IKillable, Dictionary<IKillable, int>> allTargets = GetAllTargets(game);
             double avgHp = 1, avgWeight = 1;
-            if (allTargets.Count > 0)
+            if (allTargets.Any())
             {
                 avgHp = allTargets.Keys.Average(DefWeight);
                 avgWeight = allTargets.Keys.Average(k => GetKillWeight(k, avgHp, null, null, null));
@@ -69,8 +69,8 @@ namespace ClassLibrary1
             HashSet<EnemyPiece> moved, Dictionary<Tile, double> playerAttacks, Dictionary<IKillable, Dictionary<IKillable, int>> allTargets,
             double avgHp, double avgWeight)
         {
-            //if (piece.ToString() == "Alien 28")
-            //    ;
+            //if (piece.ToString() == "Alien 213")
+            //;
 
             Game game = piece.Game;
             Consts consts = game.Consts;
@@ -142,10 +142,10 @@ namespace ClassLibrary1
 
             IKillable target = null;
             if (attPiece != null && state != AIState.Retreat)
-                if (targets.Count > 0)
+                if (targets.Any())
                     target = Game.Rand.SelectValue(targets, GetWeight);
                 else if (state == AIState.Fight || state == AIState.Patrol)
-                    target = Game.Rand.Iterate((IEnumerable<IKillable>)(extendedTargets.Count > 0 ? extendedTargets : allTargets.Keys)).OrderBy(k =>
+                    target = Game.Rand.Iterate((IEnumerable<IKillable>)(extendedTargets.Any() ? extendedTargets : allTargets.Keys)).OrderBy(k =>
                     {
                         double dist = orig.MoveDistTo(k.Piece.Tile);
                         double weight = GetWeight(k);
@@ -200,7 +200,7 @@ namespace ClassLibrary1
                     else
                         pathTiles = movePath;
 
-                    if (pathTiles.Count > 0)
+                    if (pathTiles.Any())
                     {
                         double pathHeight = pathTiles.Max(Tile.Height);
                         pathTiles.Remove(orig);
@@ -239,7 +239,6 @@ namespace ClassLibrary1
                 Debug.WriteLine(piece);
 
                 Dictionary<Tile, double> dictDbl = [];
-#pragma warning disable IDE0018 // Inline variable declaration
                 foreach (var moveTile in Game.Rand.Iterate(moveTiles))
                 {
                     double moveDist = orig.MoveDistTo(moveTile);
@@ -268,7 +267,7 @@ namespace ClassLibrary1
                         double rangeAttTrg = 0;  //0-1
                         foreach (var attack in ranged)
                         {
-                            double weight = AttWeight(attack, moveTile, extendedTargets.Count != 0 ? Game.Rand.SelectValue(extendedTargets).Piece.Tile : null) ?? 0;
+                            double weight = AttWeight(attack, moveTile, extendedTargets.Any() ? Game.Rand.SelectValue(extendedTargets).Piece.Tile : null) ?? 0;
                             rangedVal += weight * (extendedTargets
                                 .Select(k => Tuple.Create(k, k.Piece.Tile.GetDistance(moveTile)))
                                 .Where(t => t.Item2 <= attack.Range)
@@ -319,7 +318,7 @@ namespace ClassLibrary1
                         if (state == AIState.Rush)
                             pathWeight *= aggression;
                     }
-                    else if (pathTiles.Count > 0)
+                    else if (pathTiles.Any())
                     {
                         // consolidate
                         Tile final = pathTiles[^1];
@@ -367,9 +366,10 @@ namespace ClassLibrary1
                     coreWeight = Math.Pow(coreWeight, difficulty);
                     coreWeight *= game.Consts.MapDistMult(moveTile, mapSize);
 
-                    double playerAttWeight = 1;
-                    playerAttacks.TryGetValue(moveTile, out playerAttWeight);
-                    playerAttWeight = defValue / (defValue + playerAttWeight);
+                    playerAttacks.TryGetValue(moveTile, out double playerAtt);
+                    double playerAttWeight = defValue / (defValue + playerAtt);
+                    if (playerAtt >= defValue)
+                        playerAttWeight *= defValue / (playerAtt + Math.Sqrt(avgHp));
                     playerAttWeight *= playerAttWeight;
 
                     double moveWeight = (moveValue / (moveValue + moveDist));//Math.Sqrt
@@ -395,8 +395,8 @@ namespace ClassLibrary1
                     {
                         var friendly = moveTile.GetAdjacentTiles().Select(t => (t.Piece?.GetBehavior<IKillable>()))
                             .Where(k => k != null && k.Piece.Side == piece.Side && k.Piece != piece && moved.Contains(k.Piece)
-                                && !(k.Piece is Hive && state == AIState.Rush && extendedTargets.Count == 0)).ToList();
-                        if (friendly.Count > 0)
+                                && !(k.Piece is Hive && state == AIState.Rush && !extendedTargets.Any())).ToList();
+                        if (friendly.Any())
                         {
                             int count = 0;
                             foreach (var killable in friendly)
@@ -530,7 +530,6 @@ namespace ClassLibrary1
 
                     dictDbl.Add(moveTile, result);
                 }
-#pragma warning restore IDE0018 // Inline variable declaration
 
                 double multiplier = 1;
                 double min = dictDbl.Values.Min();
@@ -597,7 +596,7 @@ namespace ClassLibrary1
                 {
                     foreach (var attack in Game.Rand.Iterate(attacks))
                     {
-                        bool CanTarget(IKillable killable) => attack.GetDefenders(killable.Piece).Count > 0;
+                        bool CanTarget(IKillable killable) => attack.GetDefenders(killable.Piece).Any();
                         if (target == null || !CanTarget(target))
                         {
                             var choices = targets.Where(CanTarget);
@@ -605,12 +604,12 @@ namespace ClassLibrary1
                                 target = Game.Rand.SelectValue(choices, GetWeight);
                         }
 
-                        if (target != null && allTargets.TryGetValue(target, out var trgGrp) && trgGrp.Count > 0)
+                        if (target != null && allTargets.TryGetValue(target, out var trgGrp) && trgGrp.Any())
                         {
                             double def = 0;
                             foreach (var pair in trgGrp)
                             {
-                                var defenses = pair.Key.AllDefenses.ToDictionary(d => d, CombatTypes.GetDefenceChance);
+                                var defenses = pair.Key.AllDefenses.ToDictionary(d => d, CombatTypes.GetDefenseChance);
                                 double tDef = defenses.Sum(p => Consts.StatValue(p.Key.DefenseCur) * p.Value) / (double)defenses.Values.Sum();
                                 if (!pair.Key.Piece.HasBehavior<IAttacker>())
                                     tDef *= Game.Rand.DoubleHalf();
@@ -658,16 +657,18 @@ namespace ClassLibrary1
                 }
             }
 
-            if (alien != null && !alien.Tile.Visible)
+            if (alien != null && !alien.Dead && !alien.Tile.Visible)
             {
                 var adj = alien.Tile.GetAdjacentTiles().Select(t => t.Piece as Alien).Where(a => a != null && a != alien && !a.Tile.Visible);
                 if (adj.Any())
-                    Combine(Game.Rand.SelectValue(adj));
+                    if (Combine(Game.Rand.SelectValue(adj)))
+                        return allTargets;
             }
-            void Combine(Alien other, double mult = 1)
+            bool Combine(Alien other, double mult = 1)
             {
                 if (game.Enemy.Research.HasType(Research.Type.CombineMechs) && alien.Cost + other.Cost < Game.Rand.DoubleFull(Game.Rand.Range(1, mult) * combineCost))
-                    other.Combine(alien); //reversed for portal combine 
+                    return other.Combine(alien); //reversed for portal combine 
+                return false;
             }
 
             return allTargets;
@@ -788,6 +789,8 @@ namespace ClassLibrary1
                     trg *= 2.6;
                 else if (inFight)
                     trg /= 2.1;
+            if (defCur == defMax)
+                trg /= 2.1;
 
             return Math.Sqrt(shieldFactor * (1 + gc)) * damagePct * trg;
         }

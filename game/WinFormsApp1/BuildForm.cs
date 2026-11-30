@@ -235,7 +235,7 @@ namespace WinFormsApp1
                 bool any = false;
                 foreach (var bp in Turret.GetBlueprints(Program.Game))
                 {
-                    foundationPiece.ReplaceTurret(false, bp.Laser, out energy, out mass, out replaceable);
+                    foundationPiece.ReplaceTurret(false, bp.Laser, out energy, out mass, out _, out replaceable);
                     if (replaceable)
                     {
                         rows.Add(new(b.GetBehavior<IBuilder.IBuildTurret>(), bp, energy, mass, replace: true));
@@ -335,7 +335,7 @@ namespace WinFormsApp1
         }
         private void Display()
         {
-            if (rows.Count > 0)
+            if (rows.Any())
             {
                 dataGridView1.DataSource = rows;
 
@@ -363,7 +363,7 @@ namespace WinFormsApp1
                 dataGridView1.Columns["Shield"].Visible = CheckStats(b => b.Killable, k => k.Type == DefenseType.Shield);
                 dataGridView1.Columns["Armor"].Visible = CheckStats(b => b.Killable, k => k.Type == DefenseType.Armor);
 
-                dataGridView1.Columns["Builder"].Visible = false;
+                //dataGridView1.Columns["Builder"].Visible = false;
                 dataGridView1.Columns["IBlueprint"].Visible = false;
                 dataGridView1.Columns["Turret"].Visible = false;
                 dataGridView1.Columns["Mech"].Visible = false;
@@ -435,7 +435,7 @@ namespace WinFormsApp1
                         if (row.Name == "Factory")
                             this.result = foundationPiece.ReplaceFactory(true, out _, out _, out _);
                         if (row.Name.EndsWith("Turret"))
-                            this.result = foundationPiece.ReplaceTurret(true, laser, out _, out _, out _);
+                            this.result = foundationPiece.ReplaceTurret(true, laser, out _, out _, out _, out _);
                         if (row.Name == "Generator")
                             this.result = foundationPiece.ReplaceGenerator(true, out _, out _, out _);
                     }
@@ -459,6 +459,7 @@ namespace WinFormsApp1
 
         public class BuildRow(IBuilder builder, Tile t, string name, double energy, double mass, double resilience, bool replace = false)
         {
+            public readonly IBuilder Builder = builder;
             private readonly Tile tile = t;
             private readonly bool replace = replace;
 
@@ -488,7 +489,6 @@ namespace WinFormsApp1
             internal bool Laser => Name.StartsWith("Laser");
 
             public static DataGridView DataGridView1 { private get; set; }
-            public IBuilder Builder { get; } = builder;
 
             public string Name { get; } = name;
             public double Energy { get; } = energy;
@@ -502,13 +502,13 @@ namespace WinFormsApp1
                         return false;
                     if (IBlueprint != null && !replace)
                         return Program.GetNotify(IBlueprint);
-                    return Program.GetNotify(Builder, replace, Laser);
+                    return Program.GetNotify(Builder, replace, Laser, Turret?.Version);
                 }
                 set
                 {
                     if (IBlueprint != null && !replace)
                         Program.SetNotify(IBlueprint, value);
-                    Program.SetNotify(Builder, value, replace, Laser);
+                    Program.SetNotify(Builder, value, replace, Laser, Turret?.Version);
                 }
             }
 

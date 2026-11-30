@@ -54,11 +54,11 @@ namespace ClassLibrary1.Pieces.Behavior.Combat
         }
         internal static double ReloadAvg(int attack) => Math.Sqrt(attack);
 
-        internal static int GetPieceDefenceChance(IKillable killable)//double attackValue)
+        internal static int GetPieceDefenseChance(IKillable killable)//double attackValue)
         {
-            return killable.AllDefenses.Sum(GetDefenceChance);
+            return killable.AllDefenses.Sum(GetDefenseChance);
         }
-        internal static int GetDefenceChance(Defense defense)
+        internal static int GetDefenseChance(Defense defense)
         {
             if (defense.DefenseCur == 0)
                 return 0;

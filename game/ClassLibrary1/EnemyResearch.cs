@@ -129,7 +129,7 @@ namespace ClassLibrary1
             ////double OE for extreme randomness
             //diff = Game.Rand.OE(diff);
 
-            if (TotResearch + diff < 0)
+            if (diff < -TotResearch)
                 diff = Game.Rand.DoubleHalf(-TotResearch);
 
             Game.Enemy.AddResources(-diff * mult);

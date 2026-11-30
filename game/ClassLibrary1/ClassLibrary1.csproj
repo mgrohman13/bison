@@ -8,6 +8,7 @@
 	<VersionPrefix>0.1.0</VersionPrefix>
 	<EnableUnsafeBinaryFormatterSerialization>true</EnableUnsafeBinaryFormatterSerialization>
 	<Platforms>AnyCPU;x64;ARM64</Platforms>
+	<NoWarn>$(NoWarn);CA1860</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

@@ -21,28 +21,21 @@ namespace ClassLibrary1.Pieces.Terrain
 
         internal static Treasure NewTreasure(Tile tile, double? value = null)
         {
-            //TODO: no auto-collect
             Treasure obj = new(tile, value);
             tile.Map.Game.AddPiece(obj);
-            if (tile.GetAdjacentTiles().Any(t => t.Piece is PlayerPiece))
-            {
-                obj.Collect();
-                obj = null;
-            }
+            //if (tile.GetAdjacentTiles().Any(t => t.Piece is PlayerPiece))
+            //{
+            //    obj.Collect();
+            //    obj = null;
+            //}
 
             if (!tile.Visible && !value.HasValue)
                 throw new Exception();
 
             return obj;
         }
-
-        internal static void Collect(Tile tile)
-        {
-            foreach (var n in Game.Rand.Iterate(tile.GetAdjacentTiles()))
-                if (n.Piece is Treasure t)
-                    t.Collect();
-        }
-        private void Collect()
+         
+        internal void Collect()
         {
             Tile tile = Tile;
             Die();
@@ -118,7 +111,7 @@ namespace ClassLibrary1.Pieces.Terrain
             MechBlueprint blueprint;
             do
                 blueprint = MechBlueprint.MechOneOff(new ResearchMinMaxCost(research, min, max), researchLevel);
-            while (Game.Map.PathFindCore(tile, GetMove(blueprint.Movable), blocked => blocked.Count == 0) == null);
+            while (Game.Map.PathFindCore(tile, GetMove(blueprint.Movable), blocked => !blocked.Any()) == null);
             static double GetMove(IMovable.Values movable) => (movable.MoveMax + movable.MoveLimit) / 2.0;
             Players.Mech.NewMech(tile, blueprint);
 
@@ -127,7 +120,9 @@ namespace ClassLibrary1.Pieces.Terrain
         }
         private double ConvertResearch() => Game.Consts.EnergyPerResearchConversion / 1.5;
 
-        public override string ToString() => _value.HasValue ? $"Resources ~ {_value.Value * 2 / (1.0 + Game.Consts.EnergyMassRatio):0}" : "Unknown Object";
+        public bool IsResources => _value.HasValue;
+        public double Value => IsResources ? _value.Value * 2 / (1.0 + Game.Consts.EnergyMassRatio) : 0;
+        public override string ToString() => IsResources ? $"Resources ~ {Value:0}" : "Unknown Object";
 
         internal static void RaiseCollectEvent(Tile tile, int energy, int mass) =>
             RaiseCollectEvent(tile, $"Energy: {energy}  Mass: {mass}");

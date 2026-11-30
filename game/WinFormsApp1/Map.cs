@@ -32,9 +32,9 @@ namespace WinFormsApp1
         //private bool viewAttacks = true, viewMoves = false, inEnemyTurn = false;//extendedRange = false,
         private int rangesIdx = 1;
         private int RangesOption => rangesIdx % 5;
-        private bool viewAttacks => RangesOption == 1 || RangesOption == 2;
-        private bool viewMoves => RangesOption == 2 || RangesOption == 3;
-        private bool hideAll => RangesOption == 4;
+        private bool ViewAttacks => RangesOption == 1 || RangesOption == 2;
+        private bool ViewMoves => RangesOption == 2 || RangesOption == 3;
+        private bool HideAll => RangesOption == 4;
 
         private readonly Timer timer;
         private readonly Stopwatch watch = new();
@@ -45,6 +45,8 @@ namespace WinFormsApp1
         private Pen[] rangePens = [Red, Green, Blue, White, Tan, AltGreen];
         private Dictionary<Pen, List<HashSet<Point>>> ranges;
         private readonly Dictionary<Point, float> numbers = [];
+
+        private HashSet<Point> researchTiles = [];
 
         public Map()
         {
@@ -142,7 +144,7 @@ namespace WinFormsApp1
                         mousePath = [SelTile.Location, _moused.Value];
                     else if ((MouseTile != null && MouseTile.Piece is not ITerrain)//&& SelTile.MoveDistTo(MouseTile) > movable.MoveCur 
                             && (!SelTile.Piece.HasBehavior(out IAttacker attacker) || !attacker.Attacks.Any(a =>
-                                a.GetDefenders(MouseTile.Piece).Count > 0 && SelTile.GetPointsInRange(a).Contains(MouseTile.Location))))
+                                a.GetDefenders(MouseTile.Piece).Any() && SelTile.GetPointsInRange(a).Contains(MouseTile.Location))))
                         PathFindAsync();
                 }
                 //if (invalidate || InRange())
@@ -242,7 +244,7 @@ namespace WinFormsApp1
                                                         {
                                                             //since we aren't actually stopping somewhere on the previous line
                                                             //ensure the rally point is the correct previous path tile
-                                                            if (move.Count > 0)
+                                                            if (move.Any())
                                                                 move[^1] = tiles[b - 1];
                                                             move.Add(other);
                                                         }
@@ -262,7 +264,7 @@ namespace WinFormsApp1
                             }
 
                             //reassemble path back together with new stopping points
-                            if (move.Count > 0)
+                            if (move.Any())
                                 path = [from.Location, .. move.Select(t => t.Location), .. path.Skip(skip)];
                         }
                     }
@@ -361,6 +363,7 @@ namespace WinFormsApp1
 
             SelTile = null;
             inEnemyTurn = inTurn;
+            researchTiles.Clear();
         }
 
         private void ShowMouseInfo()
@@ -483,7 +486,7 @@ namespace WinFormsApp1
                 if (Program.Game != null)
                 {
                     Tiles(e);
-                    if (!inEnemyTurn && !hideAll)
+                    if (!inEnemyTurn && !HideAll)
                         Ranges(e);
                     DrawMove(e);
 
@@ -710,7 +713,7 @@ namespace WinFormsApp1
                         //}
                         if (SelTile?.Piece?.IsPlayer ?? false)
                             if (SelTile.Piece.HasBehavior(out IAttacker a)
-                                && a.Attacks.Any(a => a.GetDefenders(piece).Count > 0 && SelTile.GetPointsInRange(a).Contains(piece.Tile.Location)))
+                                && a.Attacks.Any(a => a.GetDefenders(piece).Any() && SelTile.GetPointsInRange(a).Contains(piece.Tile.Location)))
                             {
                                 float scale = Scale / -3.9f;
                                 ellipses[indicatorAccent].Add(RectangleF.Inflate(rect, scale, scale));
@@ -721,7 +724,7 @@ namespace WinFormsApp1
                         AddFill(Brushes.Green, rect);
 
                         string blueprint = mech.BlueprintNum;
-                        if (reduceBlueprints.Count > 0)
+                        if (reduceBlueprints.Any())
                         {
                             char first = blueprint[0];
                             if (reduceBlueprints[first])
@@ -732,11 +735,16 @@ namespace WinFormsApp1
                     else if (piece is Core || piece is Factory)
                     {
                         AddFill(playerBrush, rect);
+                        //first digit gets hidden by move left indicator 
                         //if (piece is Core c)
                         //    letters.Add(rect, GetTopIncome(c));
                     }
-                    else if (piece is Treasure)
-                        AddFill(Brushes.CornflowerBlue, small);
+                    else if (piece is Treasure t)
+                    {
+                        if (t.IsResources)
+                            letters.Add(rect, t.Value.ToString("0"));
+                        AddFill(t.IsResources ? Brushes.CornflowerBlue : Brushes.DeepSkyBlue, small);
+                    }
                     else if (resource != null)
                     {
                         if (resource is Biomass)
@@ -947,10 +955,15 @@ namespace WinFormsApp1
                             tileRects.Add(rect);
                         //else if (!Game.TEST_MAP_GEN.HasValue)
                         //    AddFill(Brushes.DarkGray, rect);
+                        if (researchTiles.Contains(new(x, y)))
+                        {
+                            rect.Offset(-Scale / 6f, Scale / 4f);
+                            letters.Add(rect, "+1");
+                        }
                     }
                 }
 
-            if (viewAttacks && !inEnemyTurn && Scale > scaleCutoff)
+            if (ViewAttacks && !inEnemyTurn && Scale > scaleCutoff)
             {
                 //using Font f = new(FontFamily.GenericMonospace, Scale / 3.9f);
                 foreach (var p in numbers)
@@ -994,7 +1007,7 @@ namespace WinFormsApp1
             //            r.Inflate(13, 13);
             //}
 
-            if (nullTiles.Count > 0)
+            if (nullTiles.Any())
                 e.Graphics.FillRectangles(Brushes.Aqua, nullTiles.Select(p => new RectangleF(GetX(p.X), GetY(p.Y), Scale, Scale)).ToArray());
             //foreach (var n in nullTiles)
             //{
@@ -1035,12 +1048,12 @@ namespace WinFormsApp1
                     e.Graphics.FillPolygon(p.Key, polygon);
 
             var rs = Scale > scaleCutoff ? allrects : rects;
-            if (rs.Length > 0 && !hideAll)// && Scale > scaleCutoff)
+            if (rs.Length > 0 && !HideAll)// && Scale > scaleCutoff)
                 e.Graphics.DrawRectangles(Pens.Black, rs);
             foreach (var l in lines)
                 foreach (var t in l.Value)
                     e.Graphics.DrawLine(l.Key, t.Item1.X, t.Item1.Y, t.Item2.X, t.Item2.Y);
-            if (rectsAlt.Count > 0)
+            if (rectsAlt.Any())
                 e.Graphics.DrawRectangles(Pens.Yellow, rectsAlt.ToArray());
             if (_selected.HasValue && Program.Game.Map.Visible(_selected.Value))
             {
@@ -1048,7 +1061,7 @@ namespace WinFormsApp1
                 e.Graphics.DrawRectangle(sel, GetX(_selected.Value.X), GetY(_selected.Value.Y), Scale, Scale);
             }
 
-            if ((viewAttacks || viewMoves) && !inEnemyTurn && Scale > 21f)
+            if ((ViewAttacks || ViewMoves) && !inEnemyTurn && Scale > 21f)
             {
                 using Font f = new(FontFamily.GenericMonospace, Scale / 3.9f, FontStyle.Bold);
                 using Brush b1 = new SolidBrush(Color.FromArgb(169, 0, 0));
@@ -1061,7 +1074,7 @@ namespace WinFormsApp1
                         {
                             string value = p.Value.ToString("0");
                             SizeF size = e.Graphics.MeasureString(value, f);
-                            e.Graphics.DrawString(value, f, tile?.Terrain != null ? b2 : viewAttacks ? b1 : indicatorBase,
+                            e.Graphics.DrawString(value, f, tile?.Terrain != null ? b2 : ViewAttacks ? b1 : indicatorBase,
                                 new PointF(GetX(p.Key.X) + Scale - size.Width, GetY(p.Key.Y) + Scale - size.Height));
                         }
                     }
@@ -1140,7 +1153,7 @@ namespace WinFormsApp1
 
             if (!inEnemyTurn)
             {
-                if (viewAttacks)
+                if (ViewAttacks)
                 {
                     ////for debugging EnemyMovement
                     //foreach (var p in EnemyMovement.GetPlayerAttacks(Program.Game))
@@ -1167,7 +1180,7 @@ namespace WinFormsApp1
                         numbers.Add(p.Key.Location, (float)Consts.StatValueInverse(p.Value));
                 }
 
-                if (viewMoves)
+                if (ViewMoves)
                 {
                     //var pen = Pens.GreenYellow;
                     //if (!ranges.ContainsKey(pen))
@@ -1176,7 +1189,7 @@ namespace WinFormsApp1
                     {
                         HashSet<Point> moves = [.. enemy.Piece.Tile.GetPointsInRange(enemy)]; //
                         ranges[AltGreen].Add(moves);
-                        if (!viewAttacks && !inEnemyTurn)
+                        if (!ViewAttacks && !inEnemyTurn)
                             foreach (var t in moves)
                             {
                                 numbers.TryGetValue(t, out float count);
@@ -1571,12 +1584,12 @@ namespace WinFormsApp1
                     Point next = list[0];
 
                     list.Remove(next);
-                    if (list.Count == 0)
+                    if (!list.Any())
                         range.Remove(cur);
 
                     List<Point> other = range[next];
                     other.Remove(cur);
-                    if (other.Count == 0)
+                    if (!other.Any())
                         range.Remove(next);
 
                     //if (OnMap(mapCoords, cur) || OnMap(mapCoords, next))
@@ -1586,9 +1599,9 @@ namespace WinFormsApp1
                     //all.Add(GetPoint(GetX, GetY, next));
                     //}
                 }
-                if (all.Count > 0)
+                if (all.Any())
                     all.Add(GetPoint(GetX, GetY, cur));
-                //if (all.Count > 0 && (cur == start || Math.Abs(start.X - cur.X) + Math.Abs(start.Y - cur.Y) == 1))
+                //if (all.Any() && (cur == start || Math.Abs(start.X - cur.X) + Math.Abs(start.Y - cur.Y) == 1))
                 //    all.Add(GetPoint(GetX, GetY, start));
                 //Debug.WriteLine("count: " + all.Count);
                 //Debug.WriteLine("");
@@ -1839,6 +1852,9 @@ namespace WinFormsApp1
 
         private void Map_MouseClick(object sender, MouseEventArgs e)
         {
+            if (e.Button == MouseButtons.Right)
+                researchTiles.Clear();
+
             if (!inEnemyTurn)
             {
                 CancelPathFind();
@@ -1854,7 +1870,7 @@ namespace WinFormsApp1
                 {
                     Select();
                 }
-                else if (e.Button == MouseButtons.Right && SelTile != null && SelTile.Piece != null && clicked != null)
+                else if (e.Button == MouseButtons.Right && SelTile != null && clicked != null && SelTile.Piece != null)
                 {
                     if (SelTile.Piece.HasBehavior(out IAttacker attacker) && clicked.Piece != null && clicked.Piece.HasBehavior(out IKillable killable)
                         && attacker.Fire(killable))
@@ -1872,10 +1888,12 @@ namespace WinFormsApp1
                         //{
                         bool DoMove(Tile dest)
                         {
-                            if (dest.Piece is Treasure)
+                            bool moved = movable.Move(dest, out researchTiles);
+                            if (dest.Piece is Treasure && !moved)
+                            {
                                 dest = dest.GetVisibleAdjacentTiles().OrderBy(t => SelTile.MoveDistTo(t)).FirstOrDefault(dest);
-                            bool moved = movable.Move(dest, out HashSet<Point> researchTiles);
-                            //TODO: researchTiles (+ on build)
+                                moved = movable.Move(dest, out researchTiles);
+                            }
                             if (moved)
                             {
                                 SelTile = movable.Piece.Tile;

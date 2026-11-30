@@ -774,7 +774,7 @@ namespace WinFormsApp1
         private void BtnDisband_Click(object sender, EventArgs e)
         {
             if (SelTile?.Piece is PlayerPiece p && p is not Core)
-                if (MessageBox.Show($"Disband for +{p.DisbandMass():0.0} mass?",
+                if (MessageBox.Show($"Disband to drop ~{p.DisbandAvgValue():0.0} resources?",
                         "Disband", MessageBoxButtons.OKCancel) == DialogResult.OK)
                 {
                     p.Disband();
@@ -836,7 +836,7 @@ namespace WinFormsApp1
                     foundationPiece.ReplaceFactory(false, out _, out _, out replaceable);
                 foreach (bool laser in (bool[])[false, true])
                     if (!replaceable)
-                        foundationPiece.ReplaceTurret(false, laser, out _, out _, out replaceable);
+                        foundationPiece.ReplaceTurret(false, laser, out _, out _, out _, out replaceable);
                 if (!replaceable)
                     foundationPiece.ReplaceGenerator(false, out _, out _, out replaceable);
                 if (replaceable)
@@ -871,7 +871,24 @@ namespace WinFormsApp1
 
         private void BtnInfo_Click(object sender, EventArgs e)
         {
-            Details.ShowForm();
+            //Details.ShowForm();
+
+            DataTable data = new()
+            {
+                Columns = { { "Name", typeof(string) }, { "Location", typeof(string) }, { "Type", typeof(string) }, { "Research", typeof(int) },
+                    { "Efficiency", typeof(float) }, { "Strength", typeof(float) }, { "Vision", typeof(float) }, { "Combine", typeof(string) }, }
+            };
+
+            var mechs = Program.Game.Player.PiecesOfType<Mech>();
+            var center = Program.Game.Player.Core.Tile.Location;
+            foreach (var m in mechs.OrderByDescending(m => m.Str))
+                data.Rows.Add(m.Name, string.Format("({0}, {1})", m.Tile.Location.X - center.X, -1 * (m.Tile.Location.Y - center.Y)), 
+                    m.BlueprintName, m.Blueprint.ResearchLevel, Consts.GetDamagedValue(m, 1, 0), m.Str, m.Vision, m.CanCombine);
+
+            if (!mechs.Any(m => m.CanCombine))
+                data.Columns.Remove("Combine");
+
+            DgvForm.ShowData("Mechs", data, [null, null, null, null, "P0", "0", null, null]);
         }
 
         private void CbxMissile_CheckedChanged(object sender, EventArgs e)

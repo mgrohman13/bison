@@ -39,12 +39,21 @@ namespace WinFormsApp1
             this.Height = dataGridView1.PreferredSize.Height + 26;
         }
 
-        public static void ShowData(string name, DataTable data)
+        public static void ShowData(string name, DataTable data, string[] formats = null)
         {
             Singleton.Text = name;
-            Singleton.dataGridView1.DataSource = data;
-            for (int a = 1; a < Singleton.dataGridView1.Columns.Count; a++)
-                Singleton.dataGridView1.Columns[a].DefaultCellStyle.Alignment = DataGridViewContentAlignment.TopRight;
+
+            DataGridView dgv = Singleton.dataGridView1;
+            dgv.DataSource = data;
+            DataGridViewColumnCollection columns = dgv.Columns;
+            for (int a = 1; a < columns.Count; a++)
+            {
+                columns[a].DefaultCellStyle.Alignment = DataGridViewContentAlignment.TopRight;
+                string format = formats?[a];
+                if (format == null && (data.Columns[a].DataType == typeof(float) || data.Columns[a].DataType == typeof(double)))
+                    format = "0.0";
+                columns[a].DefaultCellStyle.Format = format ?? string.Empty;
+            }
             Singleton.ShowDialog();
         }
     }

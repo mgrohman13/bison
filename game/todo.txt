@@ -1,20 +1,154 @@
 NEW			
 
+		Combine, upg research more expensive
+		Combine less likely to appear than other techs based on last researched gap
+		Player wormholes - built on foundation
+		Some researches locked behind enemy kills
+		Limit builders to 1 build/turn
+		Silo treasure drop should not look at refund pct
+		Stun weapons - reduce enemy move inc / reload
+		Temper extreme research costs
+		Techs that unlock nothing have cost mult
+
+		research tiles cant reset every tile....
+
+		exploring treasure diagnally with 1 move left doesnt work b/c ui 
+
+		turret upg minimum requirement used as actual min in gaussian
+			what if avg < tho?
+		
+		//TODO: add existing _lastPorted
+
+		disband drone value?
+		drone def vs time rlatiionship
+			1//17 w/ 1 turn left
+			efficiency drops
+
+		limit combie max move,vision (for perf...)
+		
+		PlacementEfficiency calc comes out higher
+			probably from multing full value incldng GeneratorConstValue
+		
+		alt move vision alg depending on count of blocked
+			math needs to amtch though...
+		
+		upg column on mech form
+			if any
+		
+		build form armor/shield in opposite order as info form
+		
+		combinable BPs less likely to upg??
+		
+		combines still give too much range
+		
+		hives start weaker but get slightly stronger over time?
+			but well behind research curve
+		
+		allow replace into all other buildings, but limiting factor is builder self-building 
+		laser -> turret -> laser resets armor
+			maybe limit to one replace per turn?
+				not quite enough though - and problem is kinda general
+			foundations somehow remember old values?
+		
+		drop first digit of aliens on map after 100+
+			if unique - similar to mech logic
+		
+		click on mech form to select
+		
+		constructor prot defMult * 1.3 ?? might be fine but 
+			/3.0 for base shield is small
+			throws off display
+			makes balanding with def mult not very balanced
+		
+		undo non-random moves
+		
+		randomize starting outpost/factory/constructor costs
+			show costs after researched without needing foudnation?
+		
+		pathfind on treasure piece
+			compare to exploring piece first?
+		
+		researchTiles on build
+
+		show combineable on mech form?
+			hide button if no mechs
+			click to center
+		
+		income match doesnt work with temp research
+			maybe fine tho
+			other cases?
+		
+		get research at turn start, not end, so it never immediately takes effect this turn
+			right now some dont (e.g. auto repair), some do (e.g. building def)
+	
+		rare, exciting trasure events
+			e.g. galwar
+				wormholes, teleport, crazy global shit
+				damage, damage area, damage all
+				upgrade - nomral, special, weird 
+				weird one-off temp units
+					repairer, missiles
+				explore areas, create/clear terrain
+	
+		no incentive to build different ypes of mechs rather than all same?
+	 
+		alien player att mult much lower if can die regardless of state
+			unless defended
+		aliens less likely to target anything completely fully healed?
+			esp if auto repairs
+
+		outpost armor comes too late?
+			because mech armor slows down...
+			is it time to put non-mech dependencies in mech tree???			
+		make mech type researcyh costs encompass a wider spread of costs?
+
+		defender choice look at att value
+			less likely to defend if potentially killed
+			
+		post-process neg research use actual generator value for conversion
+			avg ratio of all generators
+
+		outpost range 0, no building until repair unlocked
+
+		need to balance total resource values irrespective of pool?
+			with resource dist?
+			is balanced with cost tho
+		rand starting resource cost
+
+		treasure mech also gives you blueprint?
+			optionally?
+
+		aliens not getting out of att range on retreat again??
+			tweak/improve playerAttWeight
+		alien retreat
+			path to closest dark spot not using where it came from?
+				use some kind of hueristic based on how quickly a search for close spot returns vs how far the original path back is?
+			limit toal iterations for entire turn end
+
+		enemy extractor attack value look at sustain?
+		enemy overvalue constructor attack when repair drone
+			could look at if already in repair zone or not?
+
 		test Generator.PlacementEfficiency
 		
 		reload probably still underpriced
+			except when excesively high for energy
 		range/melee cost difference with move   
 		turret cost
 			vision?
 			inc range cost?		
 
+        //TODO: balance with artifacts?
         //TODO: Consts
         //TODO: continue balancing 
 		randomize more consts
 			MIN_RANGED
 			map consts 
 
-        //TODO: compare with enemy research factor growth 
+		cant repair on turn repairer is built?
+		rename foundation to power source or something?
+		resource value effects pool decrement??
+		
 		turret replace variable refund?
 			store version research, use mech upg logic
 		use morale in GetKillWeight

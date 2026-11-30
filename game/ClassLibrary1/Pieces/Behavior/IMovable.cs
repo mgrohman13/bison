@@ -37,14 +37,13 @@ namespace ClassLibrary1.Pieces.Behavior
 
             public Values(double moveInc, int moveMax, int moveLimit)
             {
-                if (!(moveInc < moveMax && moveMax < moveLimit)) throw new Exception();
-
+                //if (!(moveInc < moveMax && moveMax < moveLimit)) throw new Exception();
                 _moveInc = moveInc;
                 _moveMax = moveMax;
                 _moveLimit = moveLimit;
             }
             public Values(IMovable movable)
-                : this(movable.MoveInc, movable.MoveMax, movable.MoveLimit)
+                : this(movable?.MoveInc ?? 0, movable?.MoveMax ?? 0, movable?.MoveLimit ?? 0)
             { }
             public Values(Values movable)
                 : this(movable.MoveInc, movable.MoveMax, movable.MoveLimit)

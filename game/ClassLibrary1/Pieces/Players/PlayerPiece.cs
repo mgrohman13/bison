@@ -21,7 +21,7 @@ namespace ClassLibrary1.Pieces.Players
             }
         }
 
-        protected override bool DropsTreasure => true;// HasBehavior<IMovable>();
+        //protected override bool DropsTreasure => true;// HasBehavior<IMovable>();
         public double VisionBase => _vision;
 
         internal PlayerPiece(Tile tile, double vision)
@@ -60,15 +60,14 @@ namespace ClassLibrary1.Pieces.Players
         public virtual void Disband()
         {
             if (Game.Player.CanDisband())
-            {
-                Side.AddResources(0, Game.Consts.Income(DisbandMass()));
-                Die();
-            }
+                Die(DisbandEnergy());
         }
-        public double DisbandMass()
+        public double DisbandAvgValue() =>
+            (DisbandEnergy() + DeathDrop()) / (1 - Game.Consts.EnemyTreasureMatch) * 2 / (1.0 + Game.Consts.EnergyMassRatio);
+        private double DisbandEnergy()
         {
             DisbandValue(out double energy, out double mass);
-            return energy / Game.Consts.EnergyRepairDiv + mass;
+            return energy / Game.Consts.EnergyRepairDiv + mass * Game.Consts.EnergyMassRatio;
         }
         internal virtual void DisbandValue(out double energy, out double mass)
         {

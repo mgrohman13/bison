@@ -16,6 +16,7 @@ namespace ClassLibrary1.Pieces.Enemies
     [DataContract(IsReference = true)]
     public class Alien : EnemyPiece, IRepairable, IDeserializationCallback
     {
+        //TODO: remove? make property?
         private readonly IKillable killable;
         private readonly IAttacker attacker;
         private readonly IMovable movable;
@@ -42,8 +43,8 @@ namespace ClassLibrary1.Pieces.Enemies
         public bool Dead => killable.Dead;
         //private double Morale => _morale;// hide behind research
 
-        private Alien(Tile tile, List<Point> pathToCore, double energy, // int research,
-            IEnumerable<IKillable.Values> killable, double resilience, IEnumerable<IAttacker.Values> attacks, IMovable.Values movable)
+        private Alien(Tile tile, List<Point> pathToCore, IEnumerable<IKillable.Values> killable, // int research,
+            double resilience, IEnumerable<IAttacker.Values> attacks, IMovable.Values movable)
             : base(tile, Game.Rand.Bool() ? AIState.Patrol : AIState.Rush)
         {
             //this._autoRepair = Game.Rand.Bool(.078);//
@@ -61,11 +62,11 @@ namespace ClassLibrary1.Pieces.Enemies
 
             OnDeserialization(this);
         }
-        internal static Alien NewAlien(Tile tile, List<Point> pathToCore, double energy, // int research,
-            IEnumerable<IKillable.Values> killable, double resilience, IEnumerable<IAttacker.Values> attacks, IMovable.Values movable)
+        internal static Alien NewAlien(Tile tile, List<Point> pathToCore, IEnumerable<IKillable.Values> killable, // int research,
+            double resilience, IEnumerable<IAttacker.Values> attacks, IMovable.Values movable)
         {
-            Alien obj = new(tile, pathToCore, energy, // research, 
-                killable, resilience, attacks, movable);
+            Alien obj = new(tile, pathToCore, killable, // research, 
+                resilience, attacks, movable);
             tile.Map.Game.AddPiece(obj);
             return obj;
         }
@@ -228,7 +229,7 @@ namespace ClassLibrary1.Pieces.Enemies
                         RecoverMorale();
                     if (MoraleCheck(1 / DefPct() / DefPct() / Math.Sqrt(aggression), true))
                         goto case AIState.Patrol;
-                    if (moveTiles.Count > 0 && NeedsRetreatPath())
+                    if (moveTiles.Any() && NeedsRetreatPath())
                         RetreatPath = Game.Map.PathFindRetreat(Tile, GetRetreatTiles(), GetPathFindingMovement(), killable.CurDefenseValue, playerAttacks, ValidRetreatTile);
                     break;
                 case AIState.Fight:
@@ -267,7 +268,7 @@ namespace ClassLibrary1.Pieces.Enemies
                         goto case AIState.Harass;
                     if (MoraleCheck((PlayerThreat() ? .7 : .3) / Math.Sqrt(DefPct()) / aggression, false))
                         goto case AIState.Fight;
-                    if (moveTiles.Count > 0 && !SeePath())
+                    if (moveTiles.Any() && !SeePath())
                         if (MoraleCheck(.5 / aggression, true))
                             PathToCore = Game.Map.PathFindCore(Tile, GetPathFindingMovement(), _ => true);
                         else
@@ -286,9 +287,9 @@ namespace ClassLibrary1.Pieces.Enemies
 
             //Tile.GetLinePoints
             bool PlayerThreat() => _targeted || playerAttacks.ContainsKey(Tile) || killables.Any(k => k.Piece.HasBehavior<IAttacker>());
-            bool PlayerPassive() => !PlayerThreat() && killables.Count > 0;
+            bool PlayerPassive() => !PlayerThreat() && killables.Any();
             bool SeePath(List<Point> path = null) => (path ?? PathToCore).Any(p => moveTiles.Contains(Game.Map.GetTile(p)));
-            bool NeedsRetreatPath() => !ValidRetreatTile(Tile) && (RetreatPath == null || RetreatPath.Count == 0 || !ValidRetreat(RetreatPath[^1]) || !SeePath(RetreatPath));
+            bool NeedsRetreatPath() => !ValidRetreatTile(Tile) && (RetreatPath == null || !RetreatPath.Any() || !ValidRetreat(RetreatPath[^1]) || !SeePath(RetreatPath));
             bool ValidRetreat(Point point) => ValidRetreatTile(Game.Map.GetTile(point));
             bool ValidRetreatTile(Tile tile) => this.ValidRetreatTile(tile, playerAttacks);
             IEnumerable<Tile> GetRetreatTiles() => RetreatPath?.Where(ValidRetreat).Select(Game.Map.GetTile);

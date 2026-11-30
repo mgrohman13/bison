@@ -318,7 +318,7 @@ namespace WinFormsApp1
             btnInfo.Name = "btnInfo";
             btnInfo.Size = new System.Drawing.Size(78, 20);
             btnInfo.TabIndex = 18;
-            btnInfo.Text = "Info";
+            btnInfo.Text = "Mechs";
             btnInfo.UseVisualStyleBackColor = true;
             btnInfo.Click += BtnInfo_Click;
             // 
@@ -366,7 +366,7 @@ namespace WinFormsApp1
             btnViewAtt.Name = "btnViewAtt";
             btnViewAtt.Size = new System.Drawing.Size(78, 20);
             btnViewAtt.TabIndex = 14;
-            btnViewAtt.Text = "Attacks";
+            btnViewAtt.Text = "Toggle";
             btnViewAtt.UseVisualStyleBackColor = true;
             btnViewAtt.Click += BtnViewAtt_Click;
             // 

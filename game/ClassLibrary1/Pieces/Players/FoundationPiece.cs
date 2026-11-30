@@ -35,7 +35,7 @@ namespace ClassLibrary1.Pieces.Players
             Factory.Cost(Game, out int energyCost, out int massCost);
             return Replace(doReplace, ref replaceable, out energy, out mass, energyCost, massCost, f => Factory.NewFactory(f));
         }
-        public Turret ReplaceTurret(bool doReplace, bool laser, out int energy, out int mass, out bool replaceable)
+        public Turret ReplaceTurret(bool doReplace, bool laser, out int energy, out int mass, out int version, out bool replaceable)
         {
             replaceable = HasBehavior<IBuilder.IBuildTurret>();
 
@@ -44,18 +44,19 @@ namespace ClassLibrary1.Pieces.Players
             replaceable &= a < blueprints.Count;
             if (!replaceable)
             {
-                energy = mass = 0;
+                energy = mass = version = 0;
                 return null;
             }
 
             var b = blueprints[a];
             int energyCost = b.Energy;
             int massCost = b.Mass;
+            version = b.Version;
 
             Func<Foundation, Turret> NewPiece = f => Turret.NewTurret(f, laser);
             if (this is Turret turret)
             {
-                replaceable &= (turret.Version.Laser != laser || turret.Version.Version < b.Version);
+                replaceable &= (turret.Version.Laser != laser || turret.Version.Version < version);
                 NewPiece = _ =>
                 {
                     turret.Upgrade(b);

@@ -21,6 +21,17 @@ namespace ClassLibrary1.Pieces.Behavior.Combat
         private int _attackCur;
         private bool _attacked, _restrictMove;
 
+        private int Cur
+        {
+            get => AttackCur;
+            set
+            {
+                if (value > AttackMax || value < 0)
+                    throw new Exception();
+                _attackCur = value;
+            }
+        }
+
         public AttackType Type => _values.Type;
         internal bool RestrictMove => _restrictMove;
         public bool Attacked
@@ -43,7 +54,7 @@ namespace ClassLibrary1.Pieces.Behavior.Combat
             Piece = piece;
             _values = values;
 
-            _attackCur = cur ?? CombatTypes.GetStartCur(values.Type, values.Attack);
+            this.Cur = cur ?? CombatTypes.GetStartCur(values.Type, values.Attack);
 
             ResetFlags();
         }
@@ -60,19 +71,19 @@ namespace ClassLibrary1.Pieces.Behavior.Combat
             _values = values;
 
             if (cur.HasValue)
-                _attackCur = cur.Value;
+                this.Cur = cur.Value;
 
             if (AttackCur > AttackMax)
             {
                 double costE = Consts.StatValueCost(AttackCur, AttackMax, Piece.Game.Consts.EnergyPerAttack);
                 Game.AddOrBalancePlayer(Piece.Side, -costE);
-                _attackCur = AttackMax;
+                this.Cur = AttackMax;
             }
         }
 
         internal void Damage()//int damage)
         {
-            _attackCur = Math.Max(0, AttackCur - 1);// damage);
+            this.Cur = Math.Max(0, AttackCur - 1);// damage);
         }
 
         public bool CanAttack() => !Attacked && AttackCur > 0
@@ -107,7 +118,7 @@ namespace ClassLibrary1.Pieces.Behavior.Combat
 
             if (!defenders.Any())
                 defenders = [target.GetBehavior<IKillable>()];
-            return defenders.ToDictionary(k => k, CombatTypes.GetPieceDefenceChance);
+            return defenders.ToDictionary(k => k, CombatTypes.GetPieceDefenseChance);
 
             bool CanAttack(Piece target, bool checkRange) => target != null && target.Side != attacker
                 && target.HasBehavior(out IKillable killable) && !killable.Dead
@@ -127,7 +138,7 @@ namespace ClassLibrary1.Pieces.Behavior.Combat
         internal bool Fire(IKillable target)
         {
             var defenders = GetDefenders(target.Piece);
-            if (defenders.Count > 0)
+            if (defenders.Any())
                 return DoFire(Game.Rand.SelectValue(defenders), target.Piece.Tile);
             return false;
         }
@@ -148,7 +159,7 @@ namespace ClassLibrary1.Pieces.Behavior.Combat
                     if (a == 0 || Game.Rand.Bool())
                     {
                         //Defense defense = Game.Rand.Iterate(target.TotalDefenses.Where(d => !d.Dead)).OrderBy(CombatTypes.CompareDef).First();
-                        Defense defense = Game.Rand.SelectValue(target.AllDefenses, CombatTypes.GetDefenceChance);
+                        Defense defense = Game.Rand.SelectValue(target.AllDefenses, CombatTypes.GetDefenseChance);
                         bool activeDefense = target.HasBehavior<IAttacker>();
 
                         int att = Consts.ModAtt(AttackCur, mod);
@@ -158,7 +169,7 @@ namespace ClassLibrary1.Pieces.Behavior.Combat
                         }
                         else if (activeDefense)
                         {
-                            _attackCur--;
+                            this.Cur--;
                             if (Game.Rand.Bool() && (Type != AttackType.Energy || Game.Rand.Bool()))
                                 rounds--;
                         }
@@ -212,14 +223,14 @@ namespace ClassLibrary1.Pieces.Behavior.Combat
             {
                 if (newValue != (int)newValue)
                     throw new Exception();
-                _attackCur = (int)newValue;
+                this.Cur = (int)newValue;
             }
         }
 
         internal double Die()
         {
             double treasure = Consts.StatValueCost(0, AttackCur, Piece.Game.Consts.EnergyPerAttack);
-            this._attackCur = 0;
+            this.Cur = 0;
             return treasure;
         }
     }

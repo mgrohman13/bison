@@ -174,8 +174,8 @@ namespace ClassLibrary1.Pieces.Enemies
             {
                 if (Game.Rand.Bool())
                 {
-                    var choices = Side.PiecesOfType<Alien>().Where(CheckDist);
-                    if (choices.Any())//weight by dist?
+                    var choices = Side.PiecesOfType<Alien>().Where(CheckDist).ToArray();
+                    if (choices.Any()) //TODO: add existing _lastPorted (and weight by dist??)
                         _lastPorted = Game.Rand.SelectValue(choices, a =>
                         {
                             double m = combineCost / (combineCost + a.Cost);
@@ -193,7 +193,7 @@ namespace ClassLibrary1.Pieces.Enemies
                 }
                 if (Game.Rand.Bool(combineCost / (combineCost + alien.Cost)))
                     _lastPorted = alien;
-                bool CheckDist(Alien alien) => alien.Tile.GetDistance(alien.Tile) < Game.Rand.DoubleFull(_range) + Math.Abs(Game.Rand.Gaussian(_range));
+                bool CheckDist(Alien alien) => this.Tile.GetDistance(alien.Tile) < Game.Rand.DoubleFull(_range) + Math.Abs(Game.Rand.Gaussian(_range));
             }
             return combine;
         }

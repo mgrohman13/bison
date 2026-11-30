@@ -318,7 +318,7 @@ namespace WinFormsApp1
             //}
 
             var moveLeft = ordered.ToList();
-            if (moveLeft.Count > 0)
+            if (moveLeft.Any())
             {
                 int cur = Form.MapMain.SelTile == null ? -1 : moveLeft.IndexOf(Form.MapMain.SelTile);
                 if (dir)
@@ -430,8 +430,8 @@ namespace WinFormsApp1
                     foreach (bool laser in (bool[])[false, true])
                         if (!move)
                         {
-                            foundationPiece.ReplaceTurret(false, laser, out int e, out int m, out replaceable);
-                            move |= replaceable && Game.Player.Has(e, m) && GetNotify(foundationPiece.GetBehavior<IBuilder.IBuildTurret>(), true, laser);
+                            foundationPiece.ReplaceTurret(false, laser, out int e, out int m, out int v, out replaceable);
+                            move |= replaceable && Game.Player.Has(e, m) && GetNotify(foundationPiece.GetBehavior<IBuilder.IBuildTurret>(), true, laser, v);
                         }
                     if (!move)
                     {
@@ -540,7 +540,7 @@ namespace WinFormsApp1
             //    }
 
             ////bool found = false;
-            ////while (extended.Count > 0 && !found)
+            ////while (extended.Any() && !found)
             ////{
             ////    found = false;
             ////    foreach (Tile to in extended.ToArray())
@@ -616,25 +616,28 @@ namespace WinFormsApp1
                 data.BPNotifyOff.Add(blueprint.ToString());
         }
 
-        public static bool GetNotify(IBuilder builder, bool replace = false, params bool[] flags)
+        public static bool GetNotify(IBuilder builder, bool replace = false, params object[] keys)
         {
             bool defaultValue = !replace || builder is not IBuilder.IBuildOutpost;
-            return data.Notify.GetValueOrDefault(GetKey(builder, replace, flags), defaultValue);
+            return data.Notify.GetValueOrDefault(GetKey(builder, replace, keys), defaultValue);
         }
-        public static void SetNotify(IBuilder builder, bool value, bool replace, params bool[] flags)
+        public static void SetNotify(IBuilder builder, bool value, bool replace, params object[] keys)
         {
-            data.Notify[GetKey(builder, replace, flags)] = value;
+            data.Notify[GetKey(builder, replace, keys)] = value;
         }
-        private static string GetKey(IBuilder builder, bool replace, params bool[] flags)
+        private static string GetKey(IBuilder builder, bool replace, params object[] keys)
         {
+            keys = keys.Where(o => o != null).ToArray();
+            if (keys.Length == 0)
+                keys = [false];
             string key = builder.GetType().Name;
             key += $"^{replace}";
             if (builder is IBuilder.IBuildTurret && builder.Piece is Turret turret)
                 key += $"^^Turret~{turret.Version.Version}.{turret.Version.Laser}";
             //else if (replace)
             //    key += $"^^{builder.GetType().Name}";
-            if (flags.Length > 0)
-                key += $"^^^{string.Join("~", flags)}";
+            if (replace && keys.Length > 0)
+                key += $"^^^{string.Join("~", keys)}";
             return key;
         }
 
@@ -644,7 +647,7 @@ namespace WinFormsApp1
         {
             public readonly HashSet<PlayerPiece> Moved = [], Sleep = [];
 
-            public Dictionary<string, bool> Notify = []; 
+            public Dictionary<string, bool> Notify = [];
             public readonly HashSet<string> BPNotifyOff = [];
 
             public bool AlertResearch = false;

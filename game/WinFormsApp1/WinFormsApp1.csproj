@@ -9,6 +9,7 @@
 	<EnableUnsafeBinaryFormatterSerialization>true</EnableUnsafeBinaryFormatterSerialization>
 	<ForceDesignerDpiUnaware>true</ForceDesignerDpiUnaware>
 	<Platforms>AnyCPU;x64;ARM64</Platforms>
+    <NoWarn>$(NoWarn);CA1860</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

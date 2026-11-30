@@ -176,18 +176,25 @@ namespace ClassLibrary1.Pieces.Players
 
             public List<IKillable.Values> GetKillable(Game game, bool defenseType, double defMult, double rounding)
             {
-                bool hasDef = game.Player.Research.HasType(Research.Type.ConstructorDefense);
-                if (!hasDef)
+                bool hasShield = game.Player.Research.HasType(Research.Type.ConstructorDefense);
+                bool hasProt = game.Player.Research.HasType(Research.Type.ConstructorProtection);
+                if (!hasShield && !hasProt)
                     defMult = 1;
 
                 int hits = MTRandom.Round(this.def * defMult, rounding);
                 hits = Math.Max(hits, 1);
                 List<IKillable.Values> defenses = [new IKillable.Values(DefenseType.Hits, hits)];
 
-                if (hasDef)
+                defMult = Math.Sqrt(Consts.StatValueInverse(Consts.StatValue(this.def) / Consts.StatValue(hits)));
+                if (hasShield && (!defenseType || !hasProt))
                 {
-                    double avg = this.def * Math.Sqrt(Consts.StatValueInverse(Consts.StatValue(this.def) / Consts.StatValue(hits)));
-                    int def = MTRandom.Round((defenseType ? 1.13 : 1.69) * avg, rounding);
+                    int def = MTRandom.Round(this.def * defMult / 3.0, rounding);
+                    def = Math.Max(def, 1);
+                    defenses.Add(new IKillable.Values(DefenseType.Shield, def));
+                }
+                if (hasProt)
+                {
+                    int def = MTRandom.Round(this.def * defMult * 1.3, Consts.MAX_ROUND - rounding);
                     def = Math.Max(def, 1);
                     defenses.Add(new IKillable.Values(defenseType ? DefenseType.Shield : DefenseType.Armor, def));
                 }
@@ -220,6 +227,7 @@ namespace ClassLibrary1.Pieces.Players
             {
                 Research.Type.ConstructorCost => false,
                 Research.Type.ConstructorDefense => true,
+                Research.Type.ConstructorProtection => true,
                 Research.Type.ConstructorMove => true,
                 _ => false
             };

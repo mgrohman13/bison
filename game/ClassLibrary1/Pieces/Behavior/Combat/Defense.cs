@@ -17,11 +17,22 @@ namespace ClassLibrary1.Pieces.Behavior.Combat
 
         private int _defenseCur;
 
+        private int Cur
+        {
+            get => DefenseCur;
+            set
+            {
+                if (value > DefenseMax || value < 0)
+                    throw new Exception();
+                _defenseCur = value;
+            }
+        }
+
         public DefenseType Type => _values.Type;
         public int DefenseCur => _defenseCur;
         public int DefenseMax => _values.Defense;
 
-        public bool Dead => _defenseCur < 1;
+        public bool Dead => DefenseCur < 1;
         //|| (Type != DefenseType.Hits && Piece.GetBehavior<IKillable>().Dead == true);
 
         internal Defense(Piece piece, Values values, int? cur = null)
@@ -29,7 +40,7 @@ namespace ClassLibrary1.Pieces.Behavior.Combat
             Piece = piece;
             _values = values;
 
-            _defenseCur = cur ?? CombatTypes.GetStartCur(values.Type, values.Defense);
+            this.Cur = cur ?? CombatTypes.GetStartCur(values.Type, values.Defense);
         }
         public T GetBehavior<T>() where T : class, IBehavior
         {
@@ -38,9 +49,11 @@ namespace ClassLibrary1.Pieces.Behavior.Combat
 
         internal void SetHits(int cur, int max)
         {
-            _defenseCur = cur;
+            if (cur <= DefenseMax)
+                this.Cur = cur;
             if (max != DefenseMax)
                 _values = new(Type, max);
+            this.Cur = cur;
         }
         internal void Upgrade(Values values, int? cur = null)
         {
@@ -50,14 +63,14 @@ namespace ClassLibrary1.Pieces.Behavior.Combat
             double costE = 0, costM = 0;
             if (cur.HasValue)
             {
-                _defenseCur = cur.Value;
+                this.Cur = cur.Value;
             }
             else if (Type == DefenseType.Hits)
             {
-                _defenseCur = Game.Rand.Round(Consts.StatValueInverse(Consts.StatValue(DefenseMax) * defPct));
+                this.Cur = Game.Rand.Round(Consts.StatValueInverse(Consts.StatValue(DefenseMax) * defPct));
                 if (DefenseCur < 1)
                 {
-                    _defenseCur = 1;
+                    this.Cur = 1;
 
                     if (Piece is IKillable.IRepairable repairable)
                         costM = repairable.RepairCost * Consts.StatValue(DefenseCur) / Consts.StatValue(DefenseMax);
@@ -68,7 +81,7 @@ namespace ClassLibrary1.Pieces.Behavior.Combat
 
             if (DefenseCur > DefenseMax)
             {
-                _defenseCur = DefenseMax;
+                this.Cur = DefenseMax;
 
                 if (Type != DefenseType.Hits)
                 {
@@ -117,7 +130,7 @@ namespace ClassLibrary1.Pieces.Behavior.Combat
             }
 
             if (!Dead)
-                _defenseCur--;
+                this.Cur--;
             else
                 ; //remove
 
@@ -162,8 +175,8 @@ namespace ClassLibrary1.Pieces.Behavior.Combat
 
                     if (doEndTurn)
                     {
-                        _defenseCur += (int)hitsInc;
-                        if ((int)hitsInc != hitsInc || _defenseCur > DefenseMax)
+                        this.Cur += (int)hitsInc;
+                        if ((int)hitsInc != hitsInc || DefenseCur > DefenseMax)
                             throw new Exception();
                     }
                 }
@@ -219,7 +232,7 @@ namespace ClassLibrary1.Pieces.Behavior.Combat
             {
                 if (newValue != (int)newValue)
                     throw new Exception();
-                _defenseCur = (int)newValue;
+                this.Cur = (int)newValue;
             }
 
             if (CombatTypes.Repair(Type))
@@ -248,7 +261,7 @@ namespace ClassLibrary1.Pieces.Behavior.Combat
                 treasure *= Piece.Game.Consts.EnergyMassRatio;
 
             treasure = Consts.StatValueCost(0, DefenseCur, treasure);
-            this._defenseCur = 0;
+            this.Cur = 0;
             return treasure;
         }
         private double GetRegenCost(out bool mass)

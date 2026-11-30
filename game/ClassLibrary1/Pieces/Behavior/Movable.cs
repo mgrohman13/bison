@@ -1,6 +1,7 @@
 ﻿using ClassLibrary1.Pieces.Behavior.Combat;
 using ClassLibrary1.Pieces.Enemies;
 using ClassLibrary1.Pieces.Players;
+using ClassLibrary1.Pieces.Terrain;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -18,7 +19,8 @@ namespace ClassLibrary1.Pieces.Behavior
         private IMovable.Values _values = values;
 
         private double _moveCur = moveCur;
-        private bool _moved;
+        private bool _moved, _restrictMove;
+        internal bool RestrictMove => _restrictMove;
 
         public Piece Piece => _piece;
 
@@ -29,6 +31,7 @@ namespace ClassLibrary1.Pieces.Behavior
         }
         private void ResetFlags()
         {
+            _restrictMove = true;
             _moved = true;
         }
 
@@ -112,6 +115,17 @@ namespace ClassLibrary1.Pieces.Behavior
                     throw new Exception();
                 return true;
             }
+            else if (to.Piece is Treasure t && MoveCur >= 1 && from.GetAdjacentTiles().Contains(to))
+            {
+                _restrictMove = true;
+                _moved = true;
+                _moveCur -= 1;
+                if (Piece.HasBehavior(out IAttacker attacker))
+                    attacker.Attacked = true;
+                t.Collect();
+                return true;
+            }
+
             return false;
         }
 
@@ -130,7 +144,7 @@ namespace ClassLibrary1.Pieces.Behavior
         }
         public bool CanMoveTo(Tile to) =>
             Piece.Tile != to && CanMove && to != null && to.Piece == null && ((IMovable)this).DistTo(to) <= MoveCur;
-        public bool CanMove => !(_moved && Piece.HasBehavior(out IAttacker attacker) && attacker.RestrictMove);
+        public bool CanMove => !_restrictMove && !(_moved && Piece.HasBehavior(out IAttacker attacker) && attacker.RestrictMove);
 
         bool IMovable.Port(Portal portal, out Alien combine, double combineCost)
         {
@@ -175,6 +189,7 @@ namespace ClassLibrary1.Pieces.Behavior
         void IBehavior.StartTurn()
         {
             //base.StartTurn();
+            _restrictMove = false;
             _moved = false;
         }
         void IBehavior.EndTurn(ref double energyUpk, ref double massUpk)

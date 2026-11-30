@@ -54,7 +54,7 @@ namespace ClassLibrary1.Map
 
                 List<double> adjacent = null;
 
-                double max = _steps.Count > 0 ? _steps[^1] : 0;
+                double max = _steps.Any() ? _steps[^1] : 0;
                 while (height > max)
                 {
                     //TODO: Consts
@@ -65,7 +65,7 @@ namespace ClassLibrary1.Map
                         .SelectMany(e => e._steps)];
                     var match = adjacent.Where(s => Math.Abs(s - max) <= Game.Rand.GaussianOE(1.69, .21, .13, .1)).ToArray();
                     if (!match.Any())
-                        match = all.SelectMany(e => e._steps).Where(s => Math.Abs(s - max) <= Game.Rand.GaussianCapped(.15, .05, .1)).ToArray();
+                        match = [.. all.SelectMany(e => e._steps).Where(s => Math.Abs(s - max) <= Game.Rand.GaussianCapped(.15, .05, .1))];
                     if (match.Any())
                         //{
                         max = Game.Rand.SelectValue(match);

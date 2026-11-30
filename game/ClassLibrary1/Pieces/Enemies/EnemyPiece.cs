@@ -63,7 +63,7 @@ namespace ClassLibrary1.Pieces.Enemies
                 this.lastAttacks.RemoveRange(0, remove);
             this.numAtts = 0;
 
-            bool showAtt = LastAttacks.Count > 0;
+            bool showAtt = LastAttacks.Any();
             this.lastMove = curMove != null && (showAtt || curMove.ShowMove() || Tile.ShowMove()) ? curMove : null;
             this.curMove = Tile;
 

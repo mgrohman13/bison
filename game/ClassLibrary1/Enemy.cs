@@ -74,12 +74,12 @@ namespace ClassLibrary1
             GetStr(out double pStr, out double eStr);
             static double Sqrt(double v) => Math.Sign(v) * (Math.Sqrt(Math.Abs(v) + 1) - 1);
             double avg = Energy / Game.Consts.SpawnEnergyDiv + Sqrt((Game.Consts.SpawnStrMult * pStr - eStr) / nextCost)
-                + Sqrt(Game.Turn + Game.Consts.SpawnTurnAdd) / Game.Consts.SpawnTurnDiv - Game.Rand.DoubleFull(Game.Consts.SpawnNeg);
+                + Sqrt(Game.Turn + Game.Consts.SpawnTurnAdd) / Game.Consts.SpawnTurnDiv - Game.Rand.OE(Game.Consts.SpawnNeg);
             if (avg < 1)
             {
                 avg = 1 / (2 - avg);
                 avg *= avg;
-                if (Game.Rand.Next(Game.Turn) < 65)
+                if (Game.Rand.Next(Game.Turn) < Game.Consts.EnemyEnergyRampTurns)
                     avg *= avg;
             }
             int spawns = Game.Rand.OEInt(avg);
@@ -91,7 +91,7 @@ namespace ClassLibrary1
 
             double bank = (_energy - _debt) * EnergyRamp();
             if (bank > 0)
-                AddResources(Math.Sqrt(bank + 1) - 1);
+                Income(Math.Sqrt(bank + 1) - 1);
 
             //we start turn here so the player sees things in the correct state for the enemy's next moves
             base.StartTurn();
@@ -114,14 +114,20 @@ namespace ClassLibrary1
             eStr += eRes;
 
             eInc *= Game.Consts.DifficultySetting;
-            pStr *= Game.Consts.SpawnStrMult;
+            //pStr *= Game.Consts.SpawnStrMult;
 
             eStr = Math.Max(0, eStr);
             pStr = Math.Max(0, pStr);
             eInc = Math.Max(0, eInc);
             pInc = Math.Max(0, pInc);
 
-            static double Inc(double e, double p) => 2 * e / (e + p) - 1;
+            double Inc(double e, double p)
+            {
+                double val = 2 * e / (e + p);
+                if (e > p * Game.Consts.SpawnStrMult)
+                    val *= val;
+                return val - 1;
+            }
             double inc = 0;
             bool str = eStr > pStr;
             if (str)
@@ -257,7 +263,7 @@ namespace ClassLibrary1
                             select.Add(piece, Game.Rand.Round(mult + 1));
                         }
                     }
-                if (select.Count > 0)
+                if (select.Any())
                     tile = Game.Rand.SelectValue(Game.Rand.SelectValue(select).Tile.GetAdjacentTiles().Where(CanPlace));
                 else
                     return false;
@@ -460,7 +466,7 @@ namespace ClassLibrary1
             while (true)
             {
                 tile = GetTile();
-                path = tile.Map.PathFindCore(tile, Alien.GetPathFindingMovement(NextAlien.Movable), blocked => blocked.Count == 0);
+                path = tile.Map.PathFindCore(tile, Alien.GetPathFindingMovement(NextAlien.Movable), blocked => !blocked.Any());
                 if (path == null)
                     GenAlien();
                 else
@@ -469,7 +475,7 @@ namespace ClassLibrary1
 
             double energy = NextAlien.EnergyEquivalent(Game.Consts);
             AddResources(-energy);
-            Alien.NewAlien(tile, path, energy, NextAlien.Killable, NextAlien.Resilience, NextAlien.Attacker, NextAlien.Movable);
+            Alien.NewAlien(tile, path, NextAlien.Killable, NextAlien.Resilience, NextAlien.Attacker, NextAlien.Movable);
             value = null;
             GenAlien();
 

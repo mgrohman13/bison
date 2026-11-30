@@ -174,7 +174,7 @@ namespace ClassLibrary1.Pieces.Players
         [DataContract(IsReference = true)]
         private class Values : IUpgradeValues
         {
-            private static int MinLevel => Game.Rand.GaussianOEInt(Game.Rand.RangeInt(52, 65), .13, .169, 1);
+            private static int MinLevel() => Game.Rand.GaussianOEInt(Game.Rand.RangeInt(52, 91), .13, .169, 1);
 
             private int toLevel, fromLevel;
             private double deviation;
@@ -182,12 +182,14 @@ namespace ClassLibrary1.Pieces.Players
             private int ToLevel => toLevel;
             public int FromLevel => fromLevel;
             public bool CanCombine => ToLevel > FromLevel;
+
             public int GenResearchLevel(int min) => Game.Rand.GaussianCappedInt(ToLevel, (deviation += Game.Rand.OE()) / Math.Sqrt(ToLevel), min + 1);
 
             public void Init(Game game)
             {
-                this.toLevel = 0;
-                this.fromLevel = MinLevel + Game.Rand.RangeInt(MinLevel, Game.Rand.Round(game.Consts.CombineResearchBuffer));
+                this.toLevel = MinLevel();
+                int from = this.toLevel + MinLevel();
+                this.fromLevel = Game.Rand.GaussianCappedInt(game.Consts.CombineResearchBuffer + from, .39, from);
                 this.deviation = Game.Rand.DoubleFull() + Game.Rand.OE();
             }
             public void Upgrade(Game game, Research.Type type, double researchMult)
@@ -198,22 +200,39 @@ namespace ClassLibrary1.Pieces.Players
 
             private void UpgradeCombineMechs(Game game)
             {
-                this.toLevel = Math.Max(this.toLevel + 1, game.Player?.Research.GetBlueprintLevel() ?? 0);
+                //this.toLevel = Math.Max(this.toLevel + 1, game.Player?.Research.GetBlueprintLevel() ?? 0);
+                //int minUpg = game.Player?.PiecesOfType<Mech>().Select(m => m.Blueprint.ResearchLevel).Order().Skip(1).FirstOrDefault() ?? 0;
+                //this.fromLevel = Game.Rand.RangeInt(Math.Max(minUpg, this.fromLevel) + 1, Math.Max(MinLevel, Game.Rand.Round(this.toLevel - game.Consts.CombineResearchBuffer)));
 
-                var mechs = game.Player?.PiecesOfType<Mech>();
-                var top = mechs.Where(m => m.Blueprint.UpgradeTo == null);
+                //if (game.Player != null)
+                //{
+                int Level() => game.Player.Research.GetBlueprintLevel();
+
+                var mechs = game.Player.PiecesOfType<Mech>();
+                var top = mechs.Where(m => m.Blueprint.UpgradeTo == null && !m.CanCombine);
                 if (top.Skip(1).Any())
                     mechs = top;
+                int min = mechs.Select(m => m.Blueprint.ResearchLevel).Order().Skip(1).FirstOrDefault() + 1;
 
-                int min = mechs.Select(m => m.Blueprint.ResearchLevel).Order().Skip(1).FirstOrDefault();
-                int max = Math.Max(MinLevel, Game.Rand.Round(this.toLevel - game.Consts.CombineResearchBuffer));
-                double weight = (this.fromLevel + max + max) / 3.0;
-                weight = weight / (weight + (min + min + max) / 3.0);
-                weight = Math.Sqrt(weight * 2.0) / 2.0;
-                min = Math.Max(this.fromLevel, min) + 1;
+                int to = this.toLevel + MinLevel();
+                int from = this.fromLevel + MinLevel();
+                int max = Math.Max(Math.Max(to, from), Level() - game.Consts.CombineResearchBuffer);
 
-                this.fromLevel = min + Game.Rand.WeightedInt(max - min, weight);
+                double avg = Math.Max(from, (from + max + max) / 3.0);
+                min = Math.Max(Math.Max(min, from), (int)Math.Ceiling(2 * avg - max));
+                if (avg < min)
+                {
+                    min = from;
+                    if (avg < min)
+                        avg = min;
+                }
+
+                from = Game.Rand.GaussianCappedInt(avg, 1, min);
+
+                this.toLevel = Math.Max(Math.Max(to, from + MinLevel()), Level());
+                this.fromLevel = from;
                 this.deviation = Math.Sqrt(deviation + 1) - 1;
+                //}
             }
         }
     }

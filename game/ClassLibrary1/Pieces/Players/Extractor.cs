@@ -84,19 +84,18 @@ namespace ClassLibrary1.Pieces.Players
             double hitMult = Consts.StatValue(hits.DefenseCur) / Consts.StatValue(hits.DefenseMax);
 
             base.Die(out tile, out treasure);
-            //TODO: Consts
+
             double str = VanishStr();
-            if (resource && str > Game.Rand.GaussianOE(13, .26, .13))
+            if (resource && str > Game.Rand.GaussianOE(Game.Consts.ExtractorMin, .26, .13))
             {
                 if (hitMult != 0)
                     throw new Exception();
-
                 Resource.SetTile(tile);
             }
             else
             {
                 double mult = Game.Rand.Range(Game.Consts.DisbandValue, Game.Consts.UpgRefundValue);
-                mult += (1 - mult) * (hitMult + str / (str + 6.5)) / 2.0;
+                mult += (1 - mult) * (hitMult + str / (str + Game.Consts.ExtractorMin / 2.1)) / 2.0;
 
                 BaseCost(out int energy, out int mass);
                 double cost = energy + mass * Game.Consts.EnergyMassRatio;
@@ -110,7 +109,8 @@ namespace ClassLibrary1.Pieces.Players
 
             if (VanishStr() <= Math.Min(Game.Rand.OEInt(), Game.Rand.OE()))
             {
-                Die(false, out _, out _);
+                Die(false, out Tile tile, out double treasure);
+                Die(null, tile, treasure);
             }
             else
             {

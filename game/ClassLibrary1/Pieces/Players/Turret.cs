@@ -249,7 +249,7 @@ namespace ClassLibrary1.Pieces.Players
                     else if (def < prevDef)
                         def = prevDef;
                 }
-                mult = Math.Sqrt(mult * d / def);
+                mult = Math.Sqrt(mult * Consts.StatValue(d) / Consts.StatValue(def));
                 results.Add(new(CombatTypes.DefenseType.Hits, def));
 
                 if (laser || research.HasType(Research.Type.TurretShields))
@@ -265,7 +265,7 @@ namespace ClassLibrary1.Pieces.Players
                         else if (def < prevDef)
                             def = prevDef;
                     }
-                    mult = Math.Sqrt(mult * d / def);
+                    mult = Math.Sqrt(mult * Consts.StatValue(d) / Consts.StatValue(def));
                     results.Add(new(type, def));
                 }
 
@@ -286,7 +286,7 @@ namespace ClassLibrary1.Pieces.Players
                     else if (att < prevAtt)
                         att = prevAtt;
                 }
-                mult = Math.Sqrt(mult * a / att);
+                mult = Math.Sqrt(mult * Consts.StatValue(a) / Consts.StatValue(att));
 
                 double r = this.range * (laser ? this.rangeLaser : 1);
                 double range = Rand(mult * r, .13, Attack.MIN_RANGED);
@@ -300,9 +300,12 @@ namespace ClassLibrary1.Pieces.Players
                 }
                 mult = Math.Sqrt(mult * r / range);
 
-                int reload = Reload(type, att, out int max, mult);
+                int reload = Reload(type, att, mult, out double avgR, out int max);
                 if (laser)
+                {
+                    avgR++;
                     reload += Game.Rand.Next(3);
+                }
                 if (prev != null)
                 {
                     int prevReload = prev.Attacker[0].Reload;
@@ -312,7 +315,7 @@ namespace ClassLibrary1.Pieces.Players
                         reload = prevReload;
                 }
                 reload = Math.Min(Math.Max(reload, 1), max);
-                mult = Math.Sqrt(mult * game.CombatTypes.ReloadAvg(type, att) / reload);
+                mult = Math.Sqrt(mult * avgR / reload);
 
                 List<IAttacker.Values> attacks = [new(type, att, range, reload)];
 
@@ -322,18 +325,18 @@ namespace ClassLibrary1.Pieces.Players
                     double m = laser ? .52 : .65;
                     m = Math.Pow(1 + m * a * Math.Sqrt(a / (double)att), .91);
                     int melee = RandInt(mult * m);
-                    mult = Math.Sqrt(mult * m / melee);
-                    int mr = Reload(type, melee, out _, mult);
-                    mult = Math.Sqrt(mult * game.CombatTypes.ReloadAvg(type, melee) / mr);
+                    mult = Math.Sqrt(mult * Consts.StatValue(m) / Consts.StatValue(melee));
+                    int mr = Reload(type, melee, mult, out double amr, out _);
+                    mult = Math.Sqrt(mult * amr / mr);
                     attacks.Add(new(type, melee, Attack.MELEE_RANGE, mr));
                 }
 
-                int Reload(CombatTypes.AttackType type, int att, out int max, double mult)
+                int Reload(CombatTypes.AttackType type, int att, double mult, out double avg, out int max)
                 {
-                    double r = (1 + game.CombatTypes.ReloadAvg(type, att)) / 2.0;
+                    avg = (1 + game.CombatTypes.ReloadAvg(type, att)) / 2.0;
                     max = att == 1 ? att : att - 1;
+                    double r = avg * mult;
                     int min = (int)Math.Ceiling(Math.Max(2 * r - max, 1));
-                    r *= mult;
                     return r > min ? Game.Rand.GaussianCappedInt(r, .13, min) : min;
                 }
 

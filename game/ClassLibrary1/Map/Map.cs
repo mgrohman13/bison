@@ -71,10 +71,9 @@ namespace ClassLibrary1.Map
             _clearTerrain = [];
             _pieces = [];
             _explored = [];
-
-            static int Start(double avg) => Game.Rand.GaussianOEInt(avg, .21, .13, Game.Rand.Bool() ? 1 : 0);
-            _resourcePool = new() { { ResourceType.Foundation, Start(1.13) },
-                { ResourceType.Biomass, Start(Math.PI) }, { ResourceType.Artifact, Start(6.5) }, { ResourceType.Metal, Start(7) }, };
+            _resourcePool = [];
+            foreach (var t in Enum.GetValues<ResourceType>())
+                _resourcePool.Add(t, 0);
 
             int numPaths = Game.Rand.GaussianOEInt(Math.PI, .104, .039, 2);
             double separation = game.Consts.PathMinSeparation;
@@ -146,10 +145,21 @@ namespace ClassLibrary1.Map
         internal double ClosestCaveDistSqr(Tile tile) => _caves.Min(c => GetDistSqr(tile.X, tile.Y, c.Center));
         internal void NewGame()
         {
-            //order is important - the starting resource distribution is different than the refils
+            void AddPool(double foundation, double artifact, double biomass, double metal, double mult)
+            {
+                _resourcePool[ResourceType.Foundation] += Start(foundation * mult);
+                _resourcePool[ResourceType.Artifact] += Start(artifact * mult);
+                _resourcePool[ResourceType.Biomass] += Start(biomass * mult);
+                _resourcePool[ResourceType.Metal] += Start(metal * mult);
+            }
+            static int Start(double avg) => Game.Rand.GaussianOEInt(avg, .169, .078, avg > 1 && Game.Rand.Bool() ? 1 : 0);
+
+            AddPool(Game.Consts.PoolFoundation / 2.6, Game.Consts.PoolArtifact * 1.3, Game.Consts.PoolBiomass, Game.Consts.PoolMetal, 1.169);
+            SpawnHives();
+
+            AddPool(1.13, 6.5, Math.PI, Math.Sqrt(52), Math.Sqrt(.39));
             GenerateStartResources();
             InitExplorePaths();
-            SpawnHives();
 
             foreach (var cave in Game.Rand.Iterate(_caves))
                 cave.PathFind(this);//, Game.Player.Core.Tile);
@@ -204,8 +214,8 @@ namespace ClassLibrary1.Map
 
         private void GenerateStartResources()
         {
-            const int startResources = 8;
-            GenResources(StartTile, 1.3 / startResources, startResources);
+            int amt = Game.Consts.StartResources;
+            GenResources(StartTile, 1.69 / amt, amt);
         }
         private void InitExplorePaths()
         {
@@ -214,8 +224,8 @@ namespace ClassLibrary1.Map
         }
         private void SpawnHives()
         {
-            double spawnHives = Math.PI - 1 + _caves.Length;
-            int hives = Game.Rand.GaussianOEInt(spawnHives, .091, .039, Game.Rand.Round(3.9));
+            double spawnHives = Math.PI + _caves.Length - 2.1;
+            int hives = Game.Rand.GaussianOEInt(spawnHives, .091, .039, 3);
             spawnHives = (spawnHives + hives) / 2.0 + 1;
 
             Dictionary<Cave, int> chances = [], counts = [];
@@ -400,7 +410,10 @@ namespace ClassLibrary1.Map
             if (!island)
                 height = 0;
 
-            heightCache.Add(p, (float)height);
+            if (heightCache.ContainsKey(p))
+                ;
+            heightCache[p] = (float)height;
+            //heightCache.Add(p, (float)height);
             return (float)height;
         }
 
@@ -459,7 +472,7 @@ namespace ClassLibrary1.Map
             if (piece is PlayerPiece playerPiece)
             {
                 UpdateVision(playerPiece, out researchTiles);
-                Treasure.Collect(piece.Tile);
+                //Treasure.Collect(piece.Tile);
             }
         }
         internal void RemovePiece(Piece piece)
@@ -568,7 +581,14 @@ namespace ClassLibrary1.Map
         }
 
         internal Tile StartTile() => StartTile(new(0, 0));
-        internal Tile StartTile(Point center) => SpawnTile(new(center.X, center.Y), Game.Consts.PathWidth + Game.Consts.ResourceAvgDist, false);
+        internal Tile StartTile(Point center) => SpawnTile(new(center.X, center.Y),
+            Game.Rand.Range(Game.Consts.ResourceAvgDist, Game.Consts.CaveMinDist) + Game.Rand.DoubleHalf(Game.Consts.PathWidth), false);
+        //PathWidth          9.6471822092011515402936602358306
+        //ResourceAvgDist   16.9 
+        //CaveMinDist       51.946365741852354447735093577549
+        //old               26.547182209201151540293660235831
+        //new               39.24677397552675299401437690669
+
         private Tile SpawnTile(PointD center, double dev, bool isEnemy, bool checkBounds = true, Func<Tile, bool> Valid = null) =>
             RandTile(center, dev, checkBounds, tile => (Valid == null || Valid(tile)) && !InvalidStartTile(tile, isEnemy));
         internal Tile RandTile(PointD center, double dev, bool checkBounds = true, Func<Tile, bool> Valid = null)
@@ -641,11 +661,11 @@ namespace ClassLibrary1.Map
                         fMult *= baseMult;
                     fMult *= 2.6;
                 }
-                 
+
                 if (_resourcePool.Values.Any(v => v <= 0))
                 {
-                    _resourcePool[ResourceType.Artifact] += Game.Rand.Round(Game.Consts.PoolArtifact);
                     _resourcePool[ResourceType.Foundation] += Game.Rand.Round(Game.Consts.PoolFoundation);
+                    _resourcePool[ResourceType.Artifact] += Game.Rand.Round(Game.Consts.PoolArtifact);
                     _resourcePool[ResourceType.Biomass] += Game.Rand.Round(Game.Consts.PoolBiomass);
                     _resourcePool[ResourceType.Metal] += Game.Rand.Round(Game.Consts.PoolMetal);
                 }
@@ -686,12 +706,12 @@ namespace ClassLibrary1.Map
                                 break;
 
                             Dictionary<Tile, int> neighbors = [];
-                            while (neighbors.Count == 0 && Game.Rand.Next(169) > 0)
+                            while (!neighbors.Any() && Game.Rand.Next(169) > 0)
                                 neighbors = tile.GetPointsInRange(1 + Game.Rand.OE())
                                     .Select(this.GetTile)
                                     .Where(t => t != null && t.Piece == null && (Game.TEST_MAP_GEN.HasValue || !t.Visible))
                                     .ToDictionary(t => t, CountAdjacent);
-                            if (neighbors.Count == 0)
+                            if (!neighbors.Any())
                                 break;
                             tile = Game.Rand.SelectValue(neighbors);
                         }
@@ -792,17 +812,19 @@ namespace ClassLibrary1.Map
                     Tile tile = GetTile(p2);
                     if (tile == null)
                     {
-                        penalty = Game.Rand.GaussianCapped((Game.Consts.PathWidth + move) * 2.25 * Game.Consts.PathWidth, .065);
+                        penalty = GetPenalty(move, 2.6);
                     }
                     else if (tile.Piece is Block block)
                     {
                         double mult = .5 + block.Value; //ranges from 0.5 - 1.5
                         mult *= mult; //ranges from 0.25 - 2.25
-                        penalty = Game.Rand.GaussianCapped((Game.Consts.PathWidth + move) * mult, .065);
+                        penalty = GetPenalty(move, mult);
                     }
                     if (penalty > 0 && !Game.GameOver && !Game.TEST_MAP_GEN.HasValue && Visible(p2))
-                        penalty *= Game.Consts.PathWidth;
+                        penalty *= 13;
                     return penalty;
+                    double GetPenalty(double move, double mult) =>
+                        Game.Rand.GaussianCapped(Game.Consts.CaveSize * mult + move, .065);
                 }, known.Contains, out var blocked);
 
             if (Accept(blocked))
@@ -899,7 +921,7 @@ namespace ClassLibrary1.Map
                 },
                 p => ValidRetreat(GetTile(p)),
                 out var blocked);
-                if (blocked.Count == 0)
+                if (!blocked.Any())
                     return path;
             }
             return null;

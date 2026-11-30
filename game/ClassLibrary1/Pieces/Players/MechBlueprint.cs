@@ -6,6 +6,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Linq;
 using System.Runtime.Serialization;
+using static ClassLibrary1.Pieces.Players.Turret;
 using static ClassLibrary1.ResearchUpgValues;
 using AttackType = ClassLibrary1.Pieces.Behavior.Combat.CombatTypes.AttackType;
 using DefenseType = ClassLibrary1.Pieces.Behavior.Combat.CombatTypes.DefenseType;
@@ -22,7 +23,6 @@ namespace ClassLibrary1.Pieces.Players
 
         private readonly Dictionary<MechBlueprint, MechBlueprint> _combinations = [];
         private List<MechBlueprint> _comboFrom = [];
-        //private IEnumerable<MechBlueprint> _comboFrom = new List<MechBlueprint>();
 
         public readonly string BlueprintNum;
         public readonly int Energy;
@@ -62,14 +62,14 @@ namespace ClassLibrary1.Pieces.Players
             this.Movable = movable;
 
             CalcCost(consts, combatTypes, out double energy, out double mass);
-            RoundCosts(consts, combatTypes, energy, mass, out this.Energy, out this.Mass);
+            RoundCosts(consts, energy, mass, out this.Energy, out this.Mass);
         }
 
         internal static void RoundCosts(Game game, double e, double m, out int energy, out int mass)
         {
-            RoundCosts(game.Consts, game.CombatTypes, e, m, out energy, out mass);
+            RoundCosts(game.Consts, e, m, out energy, out mass);
         }
-        private static void RoundCosts(Consts consts, CombatTypes combatTypes, double e, double m, out int energy, out int mass)
+        private static void RoundCosts(Consts consts, double e, double m, out int energy, out int mass)
         {
             energy = Game.Rand.Round(e / 10.0) * 10;
             mass = Game.Rand.Round((m + (e - energy) / consts.EnergyMassRatio) / 5.0) * 5;
@@ -85,8 +85,8 @@ namespace ClassLibrary1.Pieces.Players
         {
             CalcCost(game.Consts, game.CombatTypes, researchMult, vision, killable, resilience, attacker, movable, out energy, out mass);
         }
-        private static void CalcCost(Consts consts, CombatTypes combatTypes, double researchMult, double vision, IEnumerable<IKillable.Values> killable, double resilience,
-            IEnumerable<IAttacker.Values> attacker, IMovable.Values? movable, out double energy, out double mass)
+        private static void CalcCost(Consts consts, CombatTypes combatTypes, double researchMult, double vision, IEnumerable<IKillable.Values> killable,
+            double resilience, IEnumerable<IAttacker.Values> attacker, IMovable.Values? movable, out double energy, out double mass)
         {
             researchMult = Math.Pow(researchMult, 1 / consts.MechCostPow);
             double baseMove = consts.MoveValue(movable);
@@ -139,17 +139,15 @@ namespace ClassLibrary1.Pieces.Players
             foreach (var k in killable)
                 if (k.Type != DefenseType.Hits)
                 {
-                    double value = Consts.StatValue(CombatTypes.GetStartCur(k.Type, k.Defense));
+                    //doesn't affect upgrades so only pay for half
+                    double value = Consts.StatValue(CombatTypes.GetStartCur(k.Type, k.Defense)) / 2.0;
                     value *= CombatTypes.GetRegenCostMult(consts, k.Type, true, out bool isMass);
-                    //doesn't affect upgrades, so randomly don't always add full value
-                    value = Game.Rand.DoubleHalf(value);
                     if (isMass)
                         mass += value;
                     else
                         energy += value;
                 }
-            energy += attacker.Sum(a =>
-                Game.Rand.DoubleHalf(Consts.StatValue(CombatTypes.GetStartCur(a.Type, a.Attack)) * consts.EnergyPerAttack));
+            energy += attacker.Sum(a => Consts.StatValue(CombatTypes.GetStartCur(a.Type, a.Attack)) * consts.EnergyPerAttack) / 2.0;
         }
 
         private static double BaseAttCost(CombatTypes combatTypes, IAttacker.Values a) =>
@@ -243,7 +241,8 @@ namespace ClassLibrary1.Pieces.Players
             if (!research.HasType(Type.MechUpgrades))
                 upgrade = null;
 
-            MechBlueprint newBlueprint = GenBlueprint(game, upgrade, research, game.GetPieceNum(typeof(MechBlueprint)), researchLevel, false);
+            MechBlueprint newBlueprint = GenBlueprint(game, upgrade, research,
+                game.GetPieceNum(typeof(MechBlueprint)), researchLevel, false, blueprints.Any() ? blueprints : null);
             blueprints.Add(newBlueprint);
             if (upgrade != null)
             {
@@ -252,7 +251,8 @@ namespace ClassLibrary1.Pieces.Players
             }
             return newBlueprint;
         }
-        private static MechBlueprint GenBlueprint(Game game, MechBlueprint upgrade, IResearch research, int blueprintNum, int researchLevel, bool alien)
+        private static MechBlueprint GenBlueprint(Game game, MechBlueprint upgrade, IResearch research,
+            int blueprintNum, int researchLevel, bool alien, SortedSet<MechBlueprint> blueprints = null)
         {
             Consts consts = game.Consts;
             MechBlueprint blueprint;
@@ -261,10 +261,10 @@ namespace ClassLibrary1.Pieces.Players
             do
             {
                 if (upgrade == null)
-                    blueprint = CheckCost(game, NewBlueprint(game, research, blueprintNum, researchLevel, alien),
+                    blueprint = CheckCost(game, NewBlueprint(game, research, blueprintNum, researchLevel, alien, blueprints),
                         upgrade, research, blueprintNum, researchLevel, alien);
                 else do
-                    blueprint = CheckCost(game, UpgradeBlueprint(game, upgrade, research, blueprintNum, researchLevel),
+                    blueprint = CheckCost(game, UpgradeBlueprint(game, upgrade, research, blueprintNum, researchLevel, blueprints),
                         upgrade, research, blueprintNum, researchLevel, alien);
                 while (!UpgradeValid(consts, blueprint, upgrade, research));
 
@@ -291,13 +291,13 @@ namespace ClassLibrary1.Pieces.Players
             return blueprint;
         }
 
-        private static MechBlueprint NewBlueprint(Game game, IResearch research, int blueprintNum, int researchLevel, bool alien)
+        private static MechBlueprint NewBlueprint(Game game, IResearch research, int blueprintNum, int researchLevel, bool alien, SortedSet<MechBlueprint> blueprints)
         {
-            double vision = alien ? 0 : GenVision(research);
+            double vision = alien ? 0 : GenVision(research, blueprints);
             double resilience = GenResilience(research);
-            IReadOnlyList<IKillable.Values> killable = GenKillable(research);
-            IReadOnlyList<IAttacker.Values> attacker = GenAttacker(research);
-            IMovable.Values movable = GenMovable(game.Consts, research, killable, attacker);
+            IReadOnlyList<IKillable.Values> killable = GenKillable(research, blueprints);
+            IReadOnlyList<IAttacker.Values> attacker = GenAttacker(research, blueprints);
+            IMovable.Values movable = GenMovable(game.Consts, research, killable, attacker, blueprints);
             return new(game, blueprintNum, null, researchLevel, vision, killable, resilience, attacker, movable);
         }
 
@@ -511,7 +511,8 @@ namespace ClassLibrary1.Pieces.Players
             }
         }
 
-        private static MechBlueprint UpgradeBlueprint(Game game, MechBlueprint upgrade, IResearch research, int blueprintNum, int researchLevel)
+        private static MechBlueprint UpgradeBlueprint(Game game, MechBlueprint upgrade, IResearch research,
+            int blueprintNum, int researchLevel, SortedSet<MechBlueprint> blueprints)
         {
             Consts consts = game.Consts;
             CombatTypes combatTypes = game.CombatTypes;
@@ -535,7 +536,7 @@ namespace ClassLibrary1.Pieces.Players
                             AttackType type = attack.Type;
                             int att = attack.Attack;
                             double range = attack.Range;
-                            IAttacker.Values newAttacker = Game.Rand.SelectValue(GenAttacker(research));
+                            IAttacker.Values newAttacker = Game.Rand.SelectValue(GenAttacker(research, blueprints));
                             if (Game.Rand.Next(newAttacker.Attack + 1) >= Game.Rand.Next(att + 1))
                             {
                                 att = newAttacker.Attack;
@@ -555,7 +556,7 @@ namespace ClassLibrary1.Pieces.Players
                             AttackType type = attack.Type;
                             int att = attack.Attack;
                             double range = attack.Range;
-                            IAttacker.Values newAttacker = Game.Rand.SelectValue(GenAttacker(research));
+                            IAttacker.Values newAttacker = Game.Rand.SelectValue(GenAttacker(research, blueprints));
                             if (Game.Rand.DoubleFull(newAttacker.Range) >= Game.Rand.DoubleFull(range))
                             {
                                 range = newAttacker.Range;
@@ -564,7 +565,7 @@ namespace ClassLibrary1.Pieces.Players
                                 if (Game.Rand.Bool() || CheckTypeRange(attack, newAttacker))
                                     type = newAttacker.Type;
                             }
-                            return UpgAttack(combatTypes,attacker, attack, type, att, range);
+                            return UpgAttack(combatTypes, attacker, attack, type, att, range);
                         })];
                         break;
                     case Type.MechExplosives:
@@ -579,7 +580,7 @@ namespace ClassLibrary1.Pieces.Players
                         if (Game.Rand.Bool())
                             killable = [.. Game.Rand.Iterate(killable).Select(defense =>
                             {
-                                IKillable.Values newKillable = GenKillable(research).Where(k => k.Type == DefenseType.Hits).Single();
+                                IKillable.Values newKillable = GenKillable(research, blueprints).Where(k => k.Type == DefenseType.Hits).Single();
                                 int def = defense.Defense;
                                 if (defense.Type == DefenseType.Hits)
                                     def = newKillable.Defense;
@@ -590,7 +591,8 @@ namespace ClassLibrary1.Pieces.Players
                         killable = [.. Game.Rand.Iterate(killable).Select(defense =>
                         {
                             int def = defense.Defense;
-                            IKillable.Values newKillable = Game.Rand.SelectValue(GenKillable(research).Where(k => k.Type == DefenseType.Hits || k.Type == defense.Type));
+                            IKillable.Values newKillable = Game.Rand.SelectValue(GenKillable(research, blueprints)
+                                .Where(k => k.Type == DefenseType.Hits || k.Type == defense.Type));
                             if (Game.Rand.Next(newKillable.Defense + 1) >= Game.Rand.Next(def + 1))
                                 def = newKillable.Defense;
                             return new IKillable.Values(defense.Type, def);
@@ -605,7 +607,7 @@ namespace ClassLibrary1.Pieces.Players
                         UpgDefenseType(DefenseType.Shield);
                         break;
                     case Type.MechMove:
-                        IMovable.Values newMovable = GenMovable(consts, research, killable, attacker);
+                        IMovable.Values newMovable = GenMovable(consts, research, killable, attacker, blueprints);
                         double inc = newMovable.MoveInc;
                         int max = movable.MoveMax;
                         if (max <= inc || (newMovable.MoveMax > inc && Game.Rand.Bool()))
@@ -615,13 +617,13 @@ namespace ClassLibrary1.Pieces.Players
                             limit = newMovable.MoveLimit;
                         movable = new IMovable.Values(inc, max, limit);
                         if (Game.Rand.Bool())
-                            vision = GenVision(research);
+                            vision = GenVision(research, blueprints);
                         break;
                     case Type.MechVision:
-                        vision = GenVision(research);
+                        vision = GenVision(research, blueprints);
                         if (Game.Rand.Bool())
                         {
-                            newMovable = GenMovable(consts, research, killable, attacker);
+                            newMovable = GenMovable(consts, research, killable, attacker, blueprints);
                             movable = new IMovable.Values(newMovable);
                         }
                         break;
@@ -639,7 +641,6 @@ namespace ClassLibrary1.Pieces.Players
                     .Where(t => !done.Contains(t) || Game.Rand.Next(13) == 0) //small chance of picking the same type again
                     .Concat([Type.MechResilience, Type.MechVision])); //can pick multiple times
             }
-            return new(game, blueprintNum, upgrade, researchLevel, vision, killable, resilience, attacker, movable);
 
             void UpgAttackType(AttackType upgAtt)
             {
@@ -677,7 +678,7 @@ namespace ClassLibrary1.Pieces.Players
 
                 IAttacker.Values GenAtt()
                 {
-                    IEnumerable<IAttacker.Values> genAtt = GenAttacker(research);
+                    IEnumerable<IAttacker.Values> genAtt = GenAttacker(research, blueprints);
                     bool IsUpg(IAttacker.Values a) => a.Type == upgAtt;
                     if (genAtt.Any(IsUpg) && Game.Rand.Bool())
                         genAtt = genAtt.Where(IsUpg);
@@ -707,7 +708,7 @@ namespace ClassLibrary1.Pieces.Players
 
                 IKillable.Values GenDef()
                 {
-                    IEnumerable<IKillable.Values> genDef = GenKillable(research);
+                    IEnumerable<IKillable.Values> genDef = GenKillable(research, blueprints);
                     bool IsUpg(IKillable.Values k) => k.Type == upgDef;
                     bool NotHits(IKillable.Values k) => k.Type != DefenseType.Hits;
                     if (genDef.Any(IsUpg) && Game.Rand.Bool(.91))
@@ -717,6 +718,11 @@ namespace ClassLibrary1.Pieces.Players
                     return Game.Rand.SelectValue(genDef);
                 }
             }
+
+            List<IAttacker.Values> newAttacker = [];
+            foreach (var a in attacker)
+                AddAttack(game.CombatTypes, newAttacker, a);
+            return new(game, blueprintNum, upgrade, researchLevel, vision, killable, resilience, newAttacker, movable);
         }
 
         private static bool UpgradeValid(Consts consts, MechBlueprint blueprint, MechBlueprint upgrade, IResearch research)
@@ -745,7 +751,8 @@ namespace ClassLibrary1.Pieces.Players
             return valid;
         }
 
-        private static MechBlueprint CheckCost(Game game, MechBlueprint blueprint, MechBlueprint upgrade, IResearch research, int blueprintNum, int researchLevel, bool alien)
+        private static MechBlueprint CheckCost(Game game, MechBlueprint blueprint, MechBlueprint upgrade, IResearch research,
+            int blueprintNum, int researchLevel, bool alien)
         {
             Type researching = research.GetType();
             int minTotal, maxTotal;
@@ -767,6 +774,11 @@ namespace ClassLibrary1.Pieces.Players
                         maxTotal = Game.Rand.Round(minTotal * Game.Rand.Range(1, 1 + Game.Rand.Weighted(maxTotal * .21 / (minTotal + maxTotal))));
                 }
             }
+
+            //List<IAttacker.Values> attacker   = [ ];
+            //foreach(var att in Game.Rand.Iterate( blueprint.Attacker))
+            //    AddAttack(game.CombatTypes, attacker,att);
+            //blueprint.Attacker = Game.Rand.Iterate(attacker);
 
             int oldCost = blueprint.TotalCost();
             bool canKeep = true;
@@ -952,14 +964,19 @@ namespace ClassLibrary1.Pieces.Players
             return new(combatTypes, type, att, range);
         }
 
-        private static double GenVision(IResearch research)
+        private static double GenVision(IResearch research, SortedSet<MechBlueprint> blueprints)
         {
             const double avgVision = 5.25;
             double avg = avgVision, dev = .39, oe = .169;
             bool isVision = research.GetType() == Type.MechVision;
-            ModValues(isVision, 1.7, ref avg, ref dev, ref oe);
             avg *= research.GetMult(Type.MechVision, Blueprint_Vision_Pow);
-            avg += Game.Rand.DoubleFull(isVision ? 5.2 : 1.3);
+            if (isVision)
+                avg += Game.Rand.DoubleFull(3.9);
+            if (blueprints != null)
+                avg *= Math.Sqrt(avg / blueprints.Average(b => b.Vision));
+            ModValues(isVision, 1.7, ref avg, ref dev, ref oe);
+            avg += 1.3;
+
             double vision = Game.Rand.GaussianOE(avg, dev, oe, isVision ? Game.Rand.Round(Math.Sqrt(avg) + avgVision) : 1);
             vision = Math.Pow(vision, .91);
             return vision;
@@ -982,7 +999,7 @@ namespace ClassLibrary1.Pieces.Players
                 w = Game.Rand.Weighted(max, weight);
             return Consts.GetPct(Game.Rand.GaussianCapped(avg, dev) + w, pow);
         }
-        private static ReadOnlyCollection<IKillable.Values> GenKillable(IResearch research)
+        private static ReadOnlyCollection<IKillable.Values> GenKillable(IResearch research, SortedSet<MechBlueprint> blueprints)
         {
             bool shields = research.GetType() == Type.MechShields || research.MakeType(Type.MechShields);
             bool armor = research.GetType() == Type.MechArmor || research.MakeType(Type.MechArmor);
@@ -1013,19 +1030,23 @@ namespace ClassLibrary1.Pieces.Players
             IKillable.Values GenType(DefenseType type, Type? additionalResearch, double mult)
             {
                 double avg = 5.2, dev = .26, oe = .078;
-                ModValues(research.GetType() == Type.MechDefense || research.GetType() == additionalResearch, 1.4, ref avg, ref dev, ref oe);
 
                 double researchMult = research.GetMult(Type.MechDefense, Blueprint_Defense_Pow);
                 if (additionalResearch.HasValue)
                     researchMult = Math.Sqrt(researchMult) * research.GetMult(additionalResearch.Value, Blueprint_Defense_Pow / 2.0);
+                avg *= mult * researchMult;
+                if (blueprints != null)
+                    avg *= Math.Sqrt(avg / blueprints.SelectMany(b => b.Killable).Average(k => k.Defense));
+                ModValues(research.GetType() == Type.MechDefense || research.GetType() == additionalResearch, 1.5, ref avg, ref dev, ref oe);
+                avg += 2.6;
 
-                int defense = Game.Rand.GaussianOEInt(2.6 + avg * mult * researchMult, dev, oe, 1);
+                int defense = Game.Rand.GaussianOEInt(avg, dev, oe, 1);
                 return new(type, defense);
             }
         }
         private static double NumAtts(IResearch research) => 1.13 * research.GetMult(Type.MechAttack, Blueprint_Attacks_Count_Pow);
 
-        private static ReadOnlyCollection<IAttacker.Values> GenAttacker(IResearch research)
+        private static ReadOnlyCollection<IAttacker.Values> GenAttacker(IResearch research, SortedSet<MechBlueprint> blueprints)
         {
             CombatTypes combatTypes = research.Game.CombatTypes;
 
@@ -1049,8 +1070,6 @@ namespace ClassLibrary1.Pieces.Players
 
                 //modify for current research type
                 double attAvg = 3.9, dev = .21, oe = .052;
-                foreach (var item in apply)//Game.Rand.Iterate(apply))
-                    ModValues(researchType == item, 1.3, ref attAvg, ref dev, ref oe);
 
                 //modify for research totals
                 double researchMult = 1;
@@ -1062,9 +1081,6 @@ namespace ClassLibrary1.Pieces.Players
                 //modify for attack type
                 attAvg *= combatTypes.GetDamageMult(type);
 
-                //modify for multiple attacks and range
-                attAvg = 1 + (attAvg - 1) * Math.Sqrt(rangeAvg / range / numAttacks);
-
                 int cap = 1;
                 if (researchType == Type.MechAttack || researchType == Type.MechEnergyWeapons || researchType == Type.MechExplosives
                     || researchType == Type.MechLasers || researchType == Type.MechRange)
@@ -1073,6 +1089,15 @@ namespace ClassLibrary1.Pieces.Players
                     attAvg += rangedAtt;
                     cap += rangedAtt;
                 }
+
+                if (blueprints != null)
+                    attAvg *= Math.Sqrt(attAvg / blueprints.SelectMany(b => b.Attacker).Average(a => a.Attack));
+                foreach (var item in apply)
+                    ModValues(researchType == item, 1.4, ref attAvg, ref dev, ref oe);
+
+                //modify for multiple attacks and range
+                attAvg *= Math.Sqrt(rangeAvg / range / numAttacks);
+                attAvg++;
 
                 if (research is EnemyResearch)
                 {
@@ -1140,12 +1165,18 @@ namespace ClassLibrary1.Pieces.Players
                 rangeAvg = range;
                 if (ranged)
                 {
-                    rangeAvg += 5.2;
+                    rangeAvg += Attack.MIN_RANGED;
                     double dev = .39, oe = .39;
-                    ModValues(researchType == Type.MechRange, 1.6, ref rangeAvg, ref dev, ref oe);
                     rangeAvg *= research.GetMult(Type.MechRange, Blueprint_Range_Pow);
-                    rangeAvg += 6.5;
+
+                    var bp = blueprints?.SelectMany(b => b.Attacker).Where(a => a.Range > Attack.MELEE_RANGE);
+                    if (bp != null && bp.Any())
+                        rangeAvg *= Math.Sqrt(rangeAvg / bp.Average(a => a.Range));
+                    ModValues(researchType == Type.MechRange, 1.6, ref rangeAvg, ref dev, ref oe);
+
+                    rangeAvg += Attack.MIN_RANGED;
                     oe /= Math.Sqrt(rangeAvg);
+
                     range = Game.Rand.GaussianOE(rangeAvg, dev, oe, Attack.MIN_RANGED);
                 }
                 return range;
@@ -1185,7 +1216,8 @@ namespace ClassLibrary1.Pieces.Players
             }
         }
 
-        private static IMovable.Values GenMovable(Consts consts, IResearch research, IEnumerable<IKillable.Values> killable, IEnumerable<IAttacker.Values> attacker)
+        private static IMovable.Values GenMovable(Consts consts, IResearch research,
+            IEnumerable<IKillable.Values> killable, IEnumerable<IAttacker.Values> attacker, SortedSet<MechBlueprint> blueprints)
         {
             double avg = 6.00, dev = .169, oe = .13;
 
@@ -1194,13 +1226,13 @@ namespace ClassLibrary1.Pieces.Players
             if (researchMult < lowPenalty)
                 avg *= researchMult / lowPenalty;
 
-            ModValues(research.GetType() == Type.MechMove, 1.3, ref avg, ref dev, ref oe);
-
             avg *= research.GetMult(Type.MechMove, Blueprint_Move_Pow);
-            avg += 0.91;
-
-            oe /= Math.Sqrt(avg);
+            if (blueprints != null)
+                avg *= Math.Sqrt(avg / blueprints.Average(b => b.Movable.MoveInc));
+            ModValues(research.GetType() == Type.MechMove, 1.3, ref avg, ref dev, ref oe);
             avg++;
+            oe /= Math.Sqrt(avg);
+
             double cap = Game.Rand.Range(Game.Rand.Range(1, Math.Sqrt(2) + 1), Math.Sqrt(2) * 2 + Game.Rand.DoubleHalf());
             while (avg < cap)
                 cap -= Game.Rand.NextDouble();
@@ -1240,6 +1272,7 @@ namespace ClassLibrary1.Pieces.Players
         {
             if (match)
             {
+                mult = Math.Sqrt(mult);
                 avg *= mult;
                 mult = Math.Sqrt(mult);
                 dev /= mult;

@@ -80,16 +80,17 @@ namespace ClassLibrary1
                 new( 2,  1),
             });
 
+            //Map.NewGame();
             Player.NewGame(Consts, constructor);
 
             constructor = new(Player.Core.Tile.X + constructor.X, Player.Core.Tile.Y + constructor.Y);
             Tile tile = Map.GetTile(constructor);
             Map.Clear(tile.Location, Constructor.START_VISION);
             tile = Map.GetTile(constructor);
-            Constructor.NewConstructor(tile, true);
 
-            Player.Research.NewGame();
             Map.NewGame();
+            Constructor.NewConstructor(tile, true);
+            Player.Research.NewGame();
             Enemy.NewGame();
 
             Map.CheckStart();

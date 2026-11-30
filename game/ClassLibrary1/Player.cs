@@ -226,12 +226,10 @@ namespace ClassLibrary1
         }
         private void StorageLoss(out double e, out double m)
         {
-            //TODO: Game.Consts.StorageLossPow Game.Consts.StorageLossMult
-            const double StorageLossPow = .78;
-            const double StorageLossMult = .13;
-            static double Loss(double amt, double add) => (add - Math.Pow(Math.Max(amt, 0) + 13, StorageLossPow)) * StorageLossMult;
-            e = Loss(Energy, 65);
-            m = Loss(Mass, 125);
+            double Loss(double amt, double add) =>
+                (add - Math.Pow(Math.Max(amt, 0), Game.Consts.StorageLossPow)) * Game.Consts.StorageLossMult;
+            e = Loss(Energy, Game.Consts.StorageLossEnergy);
+            m = Loss(Mass, Game.Consts.StorageLossMass);
             if (m > 0)
                 m = Math.Sqrt(1 + m) - 1;
         }
